@@ -1,6 +1,6 @@
 # ==============================================================================
 # Nexora Law Firm — Standalone Production Next.js Server Container
-# Multi-stage optimized Node.js 20 Alpine container with non-root runtime
+# Multi-stage optimized Node.js 22 Alpine container with non-root runtime
 # ==============================================================================
 
 FROM node:22-alpine AS base
@@ -9,7 +9,7 @@ RUN apk add --no-cache libc6-compat
 # Step 1: Install dependencies
 FROM base AS deps
 WORKDIR /app
-COPY package.json package-lock.json* ./
+COPY package.json package-lock.json ./
 RUN npm ci
 
 # Step 2: Build application

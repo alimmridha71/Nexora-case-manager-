@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/alimmridha71/Nexora-case-manager-/actions/workflows/ci.yml/badge.svg)](https://github.com/alimmridha71/Nexora-case-manager-/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.3.1-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.4-blue.svg)](CHANGELOG.md)
 [![Demo](https://img.shields.io/badge/demo-live-brightgreen.svg)](https://nexora-case-manager.vercel.app/)
 
 **Live Demo**: [nexora-case-manager.vercel.app](https://nexora-case-manager.vercel.app/)
@@ -189,14 +189,14 @@ All tables are created from scratch in `database/schema.sql`:
 
 See [CHANGELOG.md](CHANGELOG.md) for the full version history.
 
-Current version: **1.0.0**
+Current version: **1.3.4**
 
 
 ## Consultation request and executive dashboard (v1.3.1 audit follow-up)
 
 - `/consultation-booking`: submits preferred date/time as an **unconfirmed request** to the existing contacts intake workflow. It does not reserve a calendar slot.
 - `/admin/executive-dashboard`: authenticated admin-only counts of cases, client accounts, contacts and case files.
-- Existing differentiators: client portal, case timeline, document vault, notifications, white-label branding. **Document versioning is not implemented.**
+- Existing differentiators: client portal, case timeline, document vault, notifications, white-label branding. **Document versioning metadata is supported; the version-selection UI remains pending.**
 
 ## Live demo verification (must be completed by the seller)
 
@@ -209,3 +209,14 @@ Live URL: https://nexora-case-manager.vercel.app/
 5. Provide time-limited demo credentials to reviewers through a secure channel, **not in this publicly distributed source archive**.
 
 **Not verified:** Live demo login, real Supabase migrations, Node dependency installation, build, and runtime tests have not been validated in this ZIP.
+
+## v1.3.3 Document versions
+
+Run `database/migrations/004_case_file_versions.sql` for existing installations, or use the updated schema on a fresh project. Admin uploads may optionally include `previous_file_id` in FormData to append a version of a file in the same case. Earlier versions remain in storage. This is a server-side versioning foundation; the existing upload UI does not yet expose a version selector.
+
+## Audit evidence and limitations
+
+- SQL schema contains `users`, `cases`, `audit_logs`, `client_accounts`, `case_files`, and RLS statements. `contacts` stores consultation requests, not confirmed appointments.
+- Access is enforced by server-side custom signed cookies and service-role operations. This is **not** Supabase Auth session-based RLS. Client ownership is checked by application code; no claim is made that client row policies exist.
+- Reviewer demo accounts must be provisioned in an isolated environment and shared privately. No valid accounts or credentials can be manufactured from source alone.
+- Dependency installation, build, runtime tests, and deployed demo login require independent verification before resale.

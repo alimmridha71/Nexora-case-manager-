@@ -45,7 +45,7 @@ Nexora-Law-Firm/
 │   ├── package-lock.json              # Committed lockfile (0 audit vulnerabilities)
 │   ├── tailwind.config.ts             # Tailwind CSS theme extension
 │   ├── tsconfig.json                  # Strict TypeScript configuration
-│   └── Dockerfile                     # Production Node.js 20 container image
+│   └── Dockerfile                     # Production Node.js 22 container image
 ├── database/
 │   ├── schema.sql                     # Complete PostgreSQL DDL (tables, FKs, RLS, indexes)
 │   └── seed.sql                       # Initial seed data (admin, attorneys, practices, demo)

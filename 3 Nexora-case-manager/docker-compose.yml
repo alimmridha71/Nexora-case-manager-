@@ -33,9 +33,9 @@ services:
       - BRAND_ACCENT_COLOR=${BRAND_ACCENT_COLOR:-#c5a059}
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - NOTIFY_FROM_EMAIL=${NOTIFY_FROM_EMAIL:-}
-      - FIRM_PHONE=${FIRM_PHONE}
-      - FIRM_EMAIL=${FIRM_EMAIL}
-      - FIRM_OFFICE_ADDRESS=${FIRM_OFFICE_ADDRESS}
+      - FIRM_PHONE=${FIRM_PHONE:-+1-800-555-0199}
+      - FIRM_EMAIL=${FIRM_EMAIL:-demo@example.invalid}
+      - FIRM_OFFICE_ADDRESS=${FIRM_OFFICE_ADDRESS:-Demo office}
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000"]
       interval: 30s

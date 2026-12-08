@@ -39,7 +39,18 @@ export async function POST(request: Request) {
       intakeRateLimit.set(clientIp, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
     }
 
-    const rawBody = await request.json();
+    // Enforce a strict body size cap even when Content-Length is omitted.
+    const MAX_BYTES = 16 * 1024;
+    const length = Number(request.headers.get('content-length') || 0);
+    if (length > MAX_BYTES) return NextResponse.json({ error: 'Request too large' }, { status: 413 });
+    const bodyText = await request.text();
+    if (new TextEncoder().encode(bodyText).byteLength > MAX_BYTES) {
+      return NextResponse.json({ error: 'Request too large' }, { status: 413 });
+    }
+    const rawBody = JSON.parse(bodyText);
+    if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+      return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+    }
 
     // Bot mitigation: Honeypot check
     if (rawBody.website_url && String(rawBody.website_url).trim().length > 0) {
