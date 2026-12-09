@@ -3,6 +3,7 @@ import { verifyAdminSession, verifyClientSession } from '@/lib/auth';
 import { getServiceSupabase } from '@/lib/supabase';
 import { clientCanSeeCase, getActiveClient } from '@/lib/client-data';
 import { signedDownloadUrl } from '@/lib/storage';
+import { canDownloadFile } from '@/lib/file-access-policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +30,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ fileId:
   let allowed = admin.isValid;
   if (!allowed && client?.session) {
     const active = await getActiveClient(client.session.clientId);
-    allowed = Boolean(active && file.client_visible && (await clientCanSeeCase(active.client_id, file.case_id)));
+    allowed = canDownloadFile(false, Boolean(file.client_visible), Boolean(active && (await clientCanSeeCase(active.client_id, file.case_id))));
   }
   if (!allowed) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 

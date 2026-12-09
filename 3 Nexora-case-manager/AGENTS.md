@@ -42,7 +42,7 @@ Nexora-Law-Firm/
 │   ├── middleware.ts                  # Edge middleware route guard for /admin/* (uses lib/auth/session)
 │   ├── .env.example                   # Environment configuration template
 │   ├── package.json                   # Pinned patched dependencies (Next.js, Supabase)
-│   ├── package-lock.json              # Committed lockfile (0 audit vulnerabilities)
+│   ├── package-lock.json              # Committed lockfile (run npm audit to verify)
 │   ├── tailwind.config.ts             # Tailwind CSS theme extension
 │   ├── tsconfig.json                  # Strict TypeScript configuration
 │   └── Dockerfile                     # Production Node.js 22 container image
@@ -69,7 +69,7 @@ Nexora-Law-Firm/
 - **Styling**: Tailwind CSS 3.4.14 + PostCSS 8.5.32
 - **Icons**: Lucide React 0.453.0 & Lucide CDN for static previews
 - **Database / Backend**: Supabase (`@supabase/supabase-js` 2.118.0)
-- **Runtime**: Node.js >= 20.x
+- **Runtime**: Node.js >= 22.x
 
 ---
 

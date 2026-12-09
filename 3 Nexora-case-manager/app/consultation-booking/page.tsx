@@ -1,4 +1,5 @@
 import { submitConsultationIntake } from '@/app/actions/intake';
+import { validateBookingSlot } from '@/lib/booking';
 
 export const metadata = { title: 'Request a consultation | Nexora' };
 
@@ -13,7 +14,7 @@ export default function ConsultationBookingPage() {
       const date = String(formData.get('preferred_date') || '').slice(0, 10);
       const time = String(formData.get('preferred_time') || '').slice(0, 5);
       const details = String(formData.get('message') || '').slice(0, 1500);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return;
+      if (!validateBookingSlot(date, time)) return;
       formData.set('message', `Consultation request for ${date} at ${time}. ${details}`);
       await submitConsultationIntake(formData);
     }} className="space-y-4">

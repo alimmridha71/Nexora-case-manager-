@@ -89,7 +89,7 @@ export async function deleteCaseFileAction(formData: FormData): Promise<Result> 
   if (!row) return { success: false, error: 'File not found.' };
 
   await supabase.storage.from(STORAGE_BUCKET).remove([row.storage_path]);
-  const { error } = await supabase.from('case_files').delete().eq('file_id', fileId.data);
+  const { error } = await supabase.from('case_files').delete().eq('file_id', fileId.data).eq('case_id', row.case_id);
   if (error) return { success: false, error: 'Could not delete the file.' };
   revalidatePath(`/admin/cases/${row.case_id}`);
   return { success: true, message: 'File deleted.' };

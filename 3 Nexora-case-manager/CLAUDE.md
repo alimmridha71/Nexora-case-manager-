@@ -36,7 +36,7 @@ lib/
   cases-service.ts  case create/update/delete/list (shared by actions and REST)
   notify.ts         notifications (+ optional Resend email)   files.ts / storage.ts  uploads
   brand.ts          brand colors -> CSS variables              client-data.ts  ownership checks
-database/           schema.sql, seed.sql, migrations/001..003
+database/           schema.sql, seed.sql, migrations/001..004
 tests/              auth.test.ts, portal.test.ts
 ```
 

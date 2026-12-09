@@ -189,7 +189,7 @@ All tables are created from scratch in `database/schema.sql`:
 
 See [CHANGELOG.md](CHANGELOG.md) for the full version history.
 
-Current version: **1.3.4**
+Current version: **1.3.5**
 
 
 ## Consultation request and executive dashboard (v1.3.1 audit follow-up)
@@ -220,3 +220,10 @@ Run `database/migrations/004_case_file_versions.sql` for existing installations,
 - Access is enforced by server-side custom signed cookies and service-role operations. This is **not** Supabase Auth session-based RLS. Client ownership is checked by application code; no claim is made that client row policies exist.
 - Reviewer demo accounts must be provisioned in an isolated environment and shared privately. No valid accounts or credentials can be manufactured from source alone.
 - Dependency installation, build, runtime tests, and deployed demo login require independent verification before resale.
+
+## v1.3.5 Security evidence
+- `lib/file-access-policy.ts` and `app/api/files/[fileId]/route.ts`: only admins or clients with case access and a shared file can download.
+- `app/cases/page.tsx`: public status lookup checks exact normalized mobile, generic errors, and bounded per-instance throttling. For distributed production rate limiting, configure a shared rate limiter.
+- `database/schema.sql`: existing private tables have RLS enabled but use service-role server authorization, **not** Supabase Auth client RLS. Do not claim otherwise.
+- `tests/booking.test.ts`, `tests/file-access-policy.test.ts`: pure-function unit tests.
+- Reviewer accounts must be provisioned separately; never publish credentials in source code.
