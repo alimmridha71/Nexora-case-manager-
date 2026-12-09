@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/alimmridha71/Nexora-case-manager-/actions/workflows/ci.yml/badge.svg)](https://github.com/alimmridha71/Nexora-case-manager-/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.3.1-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.4-blue.svg)](CHANGELOG.md)
 [![Demo](https://img.shields.io/badge/demo-live-brightgreen.svg)](https://nexora-case-manager.vercel.app/)
 
 **Live Demo**: [nexora-case-manager.vercel.app](https://nexora-case-manager.vercel.app/)
@@ -61,7 +61,7 @@ Set `FIRM_NAME`, `FIRM_SHORT_NAME`, `FIRM_SUBTITLE`, `FIRM_TAGLINE`, `BRAND_PRIM
 | Icons | Lucide React 0.453.0 / Lucide CDN |
 | Fonts | Google Fonts — Playfair Display, Inter |
 | Backend & DB | Supabase (PostgreSQL + Auth + Storage + RLS) |
-| Container | Docker (Node.js 20 Alpine) & Docker Compose |
+| Container | Docker (Node.js 22 Alpine) & Docker Compose |
 | Deployment | Vercel (Production Live Demo) |
 | CI/CD | GitHub Actions (Build & Security Audit) |
 
@@ -88,7 +88,7 @@ Set `ADMIN_PASSWORD_HASH` (or `ADMIN_DEFAULT_PASSWORD`) and `SESSION_SECRET` in 
 The repository contains two operational modes. Follow the commands for your intended target:
 
 ### Prerequisites
-- **Node.js**: `>= 20.x`
+- **Node.js**: `>= 22.x`
 - **Package Manager**: `npm >= 10.x`
 - **Database**: PostgreSQL 14+ or a [Supabase](https://supabase.com) project instance
 
@@ -189,4 +189,41 @@ All tables are created from scratch in `database/schema.sql`:
 
 See [CHANGELOG.md](CHANGELOG.md) for the full version history.
 
-Current version: **1.0.0**
+Current version: **1.3.5**
+
+
+## Consultation request and executive dashboard (v1.3.1 audit follow-up)
+
+- `/consultation-booking`: submits preferred date/time as an **unconfirmed request** to the existing contacts intake workflow. It does not reserve a calendar slot.
+- `/admin/executive-dashboard`: authenticated admin-only counts of cases, client accounts, contacts and case files.
+- Existing differentiators: client portal, case timeline, document vault, notifications, white-label branding. **Document versioning metadata is supported; the version-selection UI remains pending.**
+
+## Live demo verification (must be completed by the seller)
+
+Live URL: https://nexora-case-manager.vercel.app/
+
+1. Deploy this updated source to the URL above. Uploading a ZIP to Vibe96 does **not** deploy it to Vercel.
+2. Set demo-only Supabase credentials in Vercel environment settings. Apply `database/schema.sql` and `database/seed.sql` to an isolated demo database.
+3. Set a unique demo admin account via `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH`; never publish production credentials.
+4. Provision a fictional client account using the documented demo setup script; verify both logins, sample cases and document access.
+5. Provide time-limited demo credentials to reviewers through a secure channel, **not in this publicly distributed source archive**.
+
+**Not verified:** Live demo login, real Supabase migrations, Node dependency installation, build, and runtime tests have not been validated in this ZIP.
+
+## v1.3.3 Document versions
+
+Run `database/migrations/004_case_file_versions.sql` for existing installations, or use the updated schema on a fresh project. Admin uploads may optionally include `previous_file_id` in FormData to append a version of a file in the same case. Earlier versions remain in storage. This is a server-side versioning foundation; the existing upload UI does not yet expose a version selector.
+
+## Audit evidence and limitations
+
+- SQL schema contains `users`, `cases`, `audit_logs`, `client_accounts`, `case_files`, and RLS statements. `contacts` stores consultation requests, not confirmed appointments.
+- Access is enforced by server-side custom signed cookies and service-role operations. This is **not** Supabase Auth session-based RLS. Client ownership is checked by application code; no claim is made that client row policies exist.
+- Reviewer demo accounts must be provisioned in an isolated environment and shared privately. No valid accounts or credentials can be manufactured from source alone.
+- Dependency installation, build, runtime tests, and deployed demo login require independent verification before resale.
+
+## v1.3.5 Security evidence
+- `lib/file-access-policy.ts` and `app/api/files/[fileId]/route.ts`: only admins or clients with case access and a shared file can download.
+- `app/cases/page.tsx`: public status lookup checks exact normalized mobile, generic errors, and bounded per-instance throttling. For distributed production rate limiting, configure a shared rate limiter.
+- `database/schema.sql`: existing private tables have RLS enabled but use service-role server authorization, **not** Supabase Auth client RLS. Do not claim otherwise.
+- `tests/booking.test.ts`, `tests/file-access-policy.test.ts`: pure-function unit tests.
+- Reviewer accounts must be provisioned separately; never publish credentials in source code.

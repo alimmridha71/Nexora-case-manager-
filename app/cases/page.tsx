@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { headers } from 'next/headers';
+import { createThrottle } from '@/lib/auth/throttle';
+const inquiryThrottle = createThrottle();
 import { getServiceSupabase } from '@/lib/supabase';
 import { verifyAdminSession } from '@/lib/auth';
 import { FolderLock, ShieldCheck, Search, KeyRound } from 'lucide-react';
@@ -39,8 +42,11 @@ export default async function CasesPortalPage({ searchParams }: CasesPageProps) 
     const caseRef = params.case_no.trim();
     const verifier = params.verifier.trim().toLowerCase();
 
-    if (verifier.replace(/[^0-9]/g, '').length < 7) {
-      searchError = 'Authentication failed: Please provide your full telephone number as verification.';
+    const h = await headers();
+    const sourceIp = h.get('x-real-ip') || h.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+    const throttleKey = `${sourceIp}|${caseRef.slice(0, 100)}`;
+    if (inquiryThrottle.lockedMinutes(throttleKey) > 0 || caseRef.length > 100 || verifier.replace(/[^0-9]/g, '').length < 7) {
+      searchError = 'Unable to verify case details.';
     } else {
       try {
         if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -53,16 +59,18 @@ export default async function CasesPortalPage({ searchParams }: CasesPageProps) 
             .maybeSingle();
 
           if (error || !data) {
-            searchError = 'No matching case record found with the supplied reference number.';
+            inquiryThrottle.fail(throttleKey);
+              searchError = 'Unable to verify case details.';
           } else {
             // Verify secondary secret against the registered client mobile number
             const clientMobile = (data.client_mobile || '').toLowerCase().replace(/[^0-9]/g, '');
             const cleanVerifier = verifier.replace(/[^0-9]/g, '');
 
-            const isPhoneMatch = cleanVerifier.length >= 7 && clientMobile.endsWith(cleanVerifier);
+            const isPhoneMatch = cleanVerifier.length >= 7 && clientMobile === cleanVerifier;
 
             if (!isPhoneMatch) {
-              searchError = 'Authentication failed: Provided verification details do not match the registered client record.';
+              inquiryThrottle.fail(throttleKey);
+                searchError = 'Unable to verify case details.';
             } else {
               // Return only minimal public status fields (no sensitive personal details)
               searchedCase = {
@@ -78,7 +86,7 @@ export default async function CasesPortalPage({ searchParams }: CasesPageProps) 
         }
       } catch (err) {
         console.error('Case search error:', err);
-        searchError = 'An error occurred while verifying the docket reference.';
+        searchError = 'Unable to verify case details.';
       }
     }
   }

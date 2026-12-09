@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.4] - 2026-12-08
+
+- Required package-lock.json in Docker builds, version alignment and corrected documentation.
+- Added request body size guard for public intake and automated dependency update configuration.
+- Added an explicit demo setup and database migration checklist; no demo passwords included.
+- Existing file versioning metadata and admin dashboard retained.
+
 ## 1.3.1
 
 - Login: admin and client sign-in actions never throw; a server misconfiguration now shows an error message instead of a form stuck on "Authenticating...".

@@ -3,6 +3,7 @@ import { verifyAdminSession, verifyClientSession } from '@/lib/auth';
 import { getServiceSupabase } from '@/lib/supabase';
 import { clientCanSeeCase, getActiveClient } from '@/lib/client-data';
 import { signedDownloadUrl } from '@/lib/storage';
+import { canDownloadFile } from '@/lib/file-access-policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +13,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ fileId:
   const fileId = Number((await params).fileId);
   if (!Number.isInteger(fileId) || fileId <= 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
+  // Authenticate before using the privileged database client.
+  const admin = await verifyAdminSession();
+  const client = admin.isValid ? null : await verifyClientSession();
+  if (!admin.isValid && (!client?.isValid || !client.session)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   const { data: file } = await getServiceSupabase()
     .from('case_files')
     .select('storage_path, case_id, client_visible')
@@ -19,14 +27,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ fileId:
     .maybeSingle();
   if (!file) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  const admin = await verifyAdminSession();
   let allowed = admin.isValid;
-
-  if (!allowed) {
-    const client = await verifyClientSession();
-    if (!client.isValid || !client.session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!allowed && client?.session) {
     const active = await getActiveClient(client.session.clientId);
-    allowed = Boolean(active && file.client_visible && (await clientCanSeeCase(active.client_id, file.case_id)));
+    allowed = canDownloadFile(false, Boolean(file.client_visible), Boolean(active && (await clientCanSeeCase(active.client_id, file.case_id))));
   }
   if (!allowed) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 

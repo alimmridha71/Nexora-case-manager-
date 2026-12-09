@@ -393,9 +393,12 @@ CREATE TABLE IF NOT EXISTS public.case_files (
     content_type   VARCHAR(100) NOT NULL,
     size_bytes     BIGINT NOT NULL CHECK (size_bytes > 0),
     client_visible BOOLEAN NOT NULL DEFAULT FALSE,
+    version_group_id UUID,
+    version_number INTEGER NOT NULL DEFAULT 1 CHECK (version_number > 0),
     created_at     TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_case_files_case ON public.case_files(case_id);
+CREATE INDEX IF NOT EXISTS idx_case_files_versions ON public.case_files(version_group_id, version_number DESC);
 
 
 -- ==============================================================================

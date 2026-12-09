@@ -28,6 +28,9 @@ export function verifyPasswordHash(password: string, stored: string): boolean {
 /** Uses ADMIN_PASSWORD_HASH when set, otherwise falls back to ADMIN_DEFAULT_PASSWORD. */
 export function verifyAdminPassword(input: string): boolean {
   const stored = CONFIG.admin.passwordHash;
+  if (process.env.NODE_ENV === 'production' && !stored) {
+    throw new Error('ADMIN_PASSWORD_HASH is required in production');
+  }
   return stored ? verifyPasswordHash(input, stored) : safeEqual(input, CONFIG.admin.defaultPassword);
 }
 

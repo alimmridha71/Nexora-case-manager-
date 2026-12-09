@@ -29,6 +29,22 @@ export async function uploadCaseFileAction(formData: FormData): Promise<Result> 
   if (!caseRow) return { success: false, error: 'Case not found.' };
   if (!(await ensureBucket())) return { success: false, error: 'File storage is not available right now.' };
 
+  // Optional replacement: preserve prior object and append a new version.
+  const priorId = z.coerce.number().int().positive().safeParse(formData.get('previous_file_id'));
+  let versionGroupId: string = globalThis.crypto.randomUUID();
+  let versionNumber = 1;
+  if (priorId.success) {
+    const { data: prior, error: priorError } = await supabase.from('case_files')
+      .select('file_id, case_id, version_group_id, version_number')
+      .eq('file_id', priorId.data).eq('case_id', caseId.data).maybeSingle();
+    if (priorError || !prior) return { success: false, error: 'Previous file not found for this case.' };
+    versionGroupId = prior.version_group_id || globalThis.crypto.randomUUID();
+    const { data: versions, error: versionError } = await supabase.from('case_files')
+      .select('version_number').eq('version_group_id', versionGroupId)
+      .order('version_number', { ascending: false }).limit(1);
+    if (versionError) return { success: false, error: 'Could not check document version.' };
+    versionNumber = Math.max(prior.version_number || 1, versions?.[0]?.version_number || 1) + 1;
+  }
   const path = buildStoragePath(caseId.data, globalThis.crypto.randomUUID(), file.name);
   const { error: uploadError } = await supabase.storage
     .from(STORAGE_BUCKET)
@@ -46,6 +62,8 @@ export async function uploadCaseFileAction(formData: FormData): Promise<Result> 
       content_type: file.type,
       size_bytes: file.size,
       client_visible: visible,
+      version_group_id: versionGroupId,
+      version_number: versionNumber,
     },
   ]);
   if (insertError) {
@@ -71,7 +89,7 @@ export async function deleteCaseFileAction(formData: FormData): Promise<Result> 
   if (!row) return { success: false, error: 'File not found.' };
 
   await supabase.storage.from(STORAGE_BUCKET).remove([row.storage_path]);
-  const { error } = await supabase.from('case_files').delete().eq('file_id', fileId.data);
+  const { error } = await supabase.from('case_files').delete().eq('file_id', fileId.data).eq('case_id', row.case_id);
   if (error) return { success: false, error: 'Could not delete the file.' };
   revalidatePath(`/admin/cases/${row.case_id}`);
   return { success: true, message: 'File deleted.' };
