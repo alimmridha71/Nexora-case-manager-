@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.7] - 2026-12-10
+
+- Added a canonical consultations table with preferred date/time, timezone, RLS, and indexes; added compatibility views named `clients` and `documents`.
+- Exposed document version selection in the admin upload form and client download page.
+- Added timezone-aware consultation configuration and updated the fresh schema, migration 007, sample data, and setup/ERD/security documentation.
+- Replaced fixed test password fixtures with per-run random values; moved all unit tests to Vitest and added a rendered React component test for document versions.
+- Added Vibe96 audit evidence for schema names, access boundaries, build requirements and demo status.
+
 ## [1.3.6] - 2026-12-10
 
 - Removed build-time Google Fonts network fetches; typography now uses local system fallback stacks so production builds are reproducible offline.
