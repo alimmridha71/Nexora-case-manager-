@@ -64,10 +64,10 @@ Nexora-Law-Firm/
 
 ## 🛠️ Tech Stack & Pinned Dependencies
 
-- **Framework**: Next.js 16.4.3 (App Router, Server Actions, Server Components)
+- **Framework**: Next.js 16.5.1 (App Router, Server Actions, Server Components)
 - **UI Library**: React 19.3.1
-- **Styling**: Tailwind CSS 3.4.14 + PostCSS 8.5.32
-- **Icons**: Lucide React 0.453.0 & Lucide CDN for static previews
+- **Styling**: Tailwind CSS 3.4.19 + PostCSS 8.5.32
+- **Icons**: Lucide React 0.577.0
 - **Database / Backend**: Supabase (`@supabase/supabase-js` 2.118.0)
 - **Runtime**: Node.js >= 22.x
 
@@ -161,3 +161,4 @@ In accordance with production security standards:
 - Naming: files `kebab-case` or Next.js conventions, React components `PascalCase`, server actions end in `Action`, DB columns `snake_case`.
 - Service-role client (`getServiceSupabase`) is server-only and may be used only after `requireAdmin()` / `verifyAdminSession()`.
 - Linting is the strict TypeScript compiler (`npm run lint` fails on unused code); there is no ESLint toolchain, so there are no dev-tooling advisories or overrides.
+
