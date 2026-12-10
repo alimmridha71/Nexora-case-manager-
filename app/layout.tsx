@@ -1,22 +1,9 @@
 import type { Metadata } from 'next';
-import { Playfair_Display, Inter } from 'next/font/google';
 import './globals.css';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { CONFIG } from '@/lib/config';
 import { brandCssVars } from '@/lib/brand';
-
-const playfair = Playfair_Display({
-  subsets: ['latin'],
-  variable: '--font-playfair',
-  display: 'swap',
-});
-
-const inter = Inter({
-  subsets: ['latin'],
-  variable: '--font-inter',
-  display: 'swap',
-});
 
 // Branding and HOME_MODE come from environment variables that may differ between build and runtime
 // (Docker, Vercel previews), so pages render per request instead of being frozen at build time.
@@ -36,7 +23,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${playfair.variable} ${inter.variable} scroll-smooth`}
+      className="scroll-smooth"
       style={brandCssVars(CONFIG.firm.primaryColor, CONFIG.firm.accentColor) as React.CSSProperties}
     >
       <body className="bg-neutral-950 text-neutral-100 min-h-screen flex flex-col font-sans antialiased">
@@ -52,3 +39,4 @@ export default function RootLayout({
     </html>
   );
 }
+
