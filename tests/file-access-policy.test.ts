@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { canDownloadFile } from '../lib/file-access-policy';
 describe('file download policy', () => {
@@ -9,3 +9,4 @@ describe('file download policy', () => {
    assert.equal(canDownloadFile(true,false,false),true);
  });
 });
+
