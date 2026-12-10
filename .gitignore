@@ -20,6 +20,7 @@ yarn-error.log*
 
 # Next.js Build Outputs & Artifacts
 .next/
+.vitest/
 out/
 build/
 dist/
@@ -30,3 +31,4 @@ dist/
 *.zip
 *.tar.gz
 package-archive.ps1
+
