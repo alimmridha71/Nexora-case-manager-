@@ -4,10 +4,9 @@
 
 [![CI](https://github.com/alimmridha71/Nexora-case-manager-/actions/workflows/ci.yml/badge.svg)](https://github.com/alimmridha71/Nexora-case-manager-/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.3.4-blue.svg)](CHANGELOG.md)
-[![Demo](https://img.shields.io/badge/demo-live-brightgreen.svg)](https://nexora-case-manager.vercel.app/)
+[![Version](https://img.shields.io/badge/version-1.3.6-blue.svg)](CHANGELOG.md)
 
-**Live Demo**: [nexora-case-manager.vercel.app](https://nexora-case-manager.vercel.app/)
+Demo URL: [nexora-case-manager.vercel.app](https://nexora-case-manager.vercel.app/). The source archive does not prove that the current deployment, database, or demo logins are working; verify them using `HowToSetup.md` before presenting the demo as ready.
 
 ## What you get
 
@@ -36,12 +35,14 @@
 ## Demo
 Live URL: https://nexora-case-manager.vercel.app/ — sample data comes from `database/seed.sql` (cases, timeline, intake submissions, a demo client). Demo credentials are **not** stored in this repository; they are in the buyer datasheet. Create the demo client password with `npm run seed-demo` (see `HowToSetup.md`).
 
+The live deployment, demo accounts, and protected-route behavior must be verified against the isolated demo environment before they are described as working. This source archive contains no reviewer passwords.
+
 ## Security model
 - Separate admin and client sessions (different JWT roles and cookies); a client token can never pass the admin guard.
 - Every admin server action and API route verifies the session itself; middleware is a second layer.
 - Clients are checked against an explicit access list on every page (no guessable ids).
 - Passwords are salted scrypt hashes; login is throttled; session revocation fails closed.
-- All tables have RLS enabled and the private ones have no policies: data is reached only through server code.
+- RLS is enabled on all tables. Private tables have no direct `anon` or `authenticated` policies; server-only queries use the service-role key after application session and access checks. This is not Supabase Auth or per-user `auth.uid()` RLS.
 
 ## Home page mode
 `HOME_MODE=product` (default) makes `/` a landing page for the software, which is what the demo shows. A law firm that buys it sets `HOME_MODE=firm` to use the included firm website (practice areas, attorneys, consultation form) as its public home page.
@@ -55,12 +56,12 @@ Set `FIRM_NAME`, `FIRM_SHORT_NAME`, `FIRM_SUBTITLE`, `FIRM_TAGLINE`, `BRAND_PRIM
 
 | Layer | Technology |
 |---|---|
-| Framework | Next.js 16.4.3 (App Router, Server Actions, Server Components) |
+| Framework | Next.js 16.5.1 (App Router, Server Actions, Server Components) |
 | UI Library | React 19.3.1 |
-| Styling | Tailwind CSS 3.4.14 + Vanilla CSS |
-| Icons | Lucide React 0.453.0 / Lucide CDN |
-| Fonts | Google Fonts — Playfair Display, Inter |
-| Backend & DB | Supabase (PostgreSQL + Auth + Storage + RLS) |
+| Styling | Tailwind CSS 3.4.19 + Vanilla CSS |
+| Icons | Lucide React 0.577.0 |
+| Fonts | System fallback stacks (serif and sans-serif) |
+| Backend & DB | Supabase PostgreSQL and private Storage; custom app sessions; RLS |
 | Container | Docker (Node.js 22 Alpine) & Docker Compose |
 | Deployment | Vercel (Production Live Demo) |
 | CI/CD | GitHub Actions (Build & Security Audit) |
@@ -170,9 +171,10 @@ All tables are created from scratch in `database/schema.sql`:
 
 ## 🔐 Security & RLS Policy Isolation
 
-- **Row Level Security (RLS)** is enabled across 100% of tables.
+- **Row Level Security (RLS)** is enabled across all application tables.
 - **Intake Isolation**: The `contacts` table strictly allows `anon` role **INSERT ONLY**. Anonymous visitors cannot SELECT, UPDATE, or DELETE consultation entries.
-- **Role Verification**: All mutating endpoints verify administrative roles server-side using cryptographic session validation.
+- **Private Data**: Private tables have no direct `anon` or `authenticated` policies. The server uses the service-role client only after custom app-session and ownership checks. This is not Supabase Auth or user-scoped RLS.
+- **Role Verification**: Mutating endpoints verify the required admin or client session server-side using cryptographic session validation.
 - See [SECURITY.md](SECURITY.md) for vulnerability reporting.
 - See [docs/erd.md](docs/erd.md) for full ERD and RLS policy design notes.
 
@@ -189,7 +191,7 @@ All tables are created from scratch in `database/schema.sql`:
 
 See [CHANGELOG.md](CHANGELOG.md) for the full version history.
 
-Current version: **1.3.5**
+Current version: **1.3.6**
 
 
 ## Consultation request and executive dashboard (v1.3.1 audit follow-up)
@@ -208,7 +210,7 @@ Live URL: https://nexora-case-manager.vercel.app/
 4. Provision a fictional client account using the documented demo setup script; verify both logins, sample cases and document access.
 5. Provide time-limited demo credentials to reviewers through a secure channel, **not in this publicly distributed source archive**.
 
-**Not verified:** Live demo login, real Supabase migrations, Node dependency installation, build, and runtime tests have not been validated in this ZIP.
+**Deployment checks are environment-specific:** a source build does not verify live Supabase migrations, Vercel environment variables, or admin/client logins. Run the steps in `HowToSetup.md` against an isolated demo before claiming those checks passed.
 
 ## v1.3.3 Document versions
 
@@ -227,3 +229,4 @@ Run `database/migrations/004_case_file_versions.sql` for existing installations,
 - `database/schema.sql`: existing private tables have RLS enabled but use service-role server authorization, **not** Supabase Auth client RLS. Do not claim otherwise.
 - `tests/booking.test.ts`, `tests/file-access-policy.test.ts`: pure-function unit tests.
 - Reviewer accounts must be provisioned separately; never publish credentials in source code.
+
