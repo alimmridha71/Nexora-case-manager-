@@ -15,7 +15,7 @@ Next.js 16 App Router + Supabase (PostgreSQL, Storage). Two audiences, two separ
 | `npm run dev` / `npm run build` / `npm start` | develop / production build / serve |
 | `npm run lint` | strict type check; fails on unused code (no ESLint toolchain) |
 | `npm run typecheck` | plain type check |
-| `npm test` | unit tests (Node test runner + tsx) |
+| `npm test` | unit and component tests (Vitest) |
 | `npm run audit:prod` | `npm audit --omit=dev` |
 | `npm run hash-password -- "<pw>"` | create `ADMIN_PASSWORD_HASH` |
 | `npm run seed-demo` | set the demo client's password (see `scripts/seed-demo.mjs`) |
@@ -44,7 +44,7 @@ tests/              auth.test.ts, portal.test.ts
 1. **Every** admin server action calls `requireAdmin()` and every admin API handler calls `verifyAdminSession()` first. Middleware is an extra layer, never the only one.
 2. Client pages/handlers must call `requireClient()` **and** `clientCanSeeCase(clientId, caseId)`; unknown or unshared ids return 404.
 3. The service-role client (`getServiceSupabase`) is server-only and used only after an auth check. Never import it into a client component.
-4. All tables have RLS enabled. Private tables have **no policies** (service role only). Only `contacts` (anon INSERT) and published site content have policies.
+4. All tables have RLS enabled. Private tables grant no direct `anon` or `authenticated` access; explicit `service_role` policies document server-only access. Only `consultations` (anon INSERT) and published site content have anon/authenticated policies.
 5. Token verification fails closed: if `revoked_tokens` cannot be read, the session is invalid.
 6. Notification emails stay generic. Case details are shown only after sign-in.
 7. No secrets or demo passwords in the repository; configuration comes from environment variables (`.env.example`).
@@ -59,3 +59,4 @@ tests/              auth.test.ts, portal.test.ts
 
 ## Adding a feature (checklist)
 1. Migration + `schema.sql` (+ `docs/erd.md`). 2. Server action with `zod` + auth guard. 3. Page. 4. Test the pure logic in `tests/`. 5. `npm run lint && npm test && npm run build`. 6. Update `CHANGELOG.md` and `docs/api.md`.
+
