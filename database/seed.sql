@@ -156,6 +156,14 @@ VALUES
     ('cnt-002', 'Dr. Beatrice Campbell', 'b.campbell@biocaremed.org', '+1-800-555-0302', 'Intellectual Property & Patents', 'Urgent consultation requested regarding international patent filing for biotech device.', 'Contacted')
 ON CONFLICT (id) DO NOTHING;
 
+-- Synthetic consultation requests for the demo admin inbox. No real prospective clients.
+INSERT INTO public.consultations
+    (consultation_id, name, email, phone, service, message, preferred_date, preferred_time, timezone, status)
+VALUES
+    ('con-demo-001', 'Jordan Example', 'jordan@example.invalid', '+1-202-555-0101', 'Business formation', 'Demo request about entity setup and an operating agreement.', CURRENT_DATE + 7, '10:00', 'UTC', 'New'),
+    ('con-demo-002', 'Taylor Sample', 'taylor@example.invalid', '+1-202-555-0102', 'Contract review', 'Demo request for a vendor services agreement review.', CURRENT_DATE + 9, '14:30', 'UTC', 'Contacted')
+ON CONFLICT (consultation_id) DO NOTHING;
+
 -- ==============================================================================
 -- 9. SAMPLE SUBSCRIPTION PLAN (Admin Enterprise Retainer)
 -- ==============================================================================
