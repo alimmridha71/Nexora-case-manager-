@@ -141,10 +141,10 @@ ON CONFLICT (case_detail_id) DO NOTHING;
 -- ==============================================================================
 INSERT INTO public.case_documents (document_id, case_id, title, category, file_name, file_size, file_url, uploaded_by)
 VALUES
-    (1, 1, 'Verified Complaint & Petition for Injunction', 'Pleading', 'DelRosario_Verified_Complaint_2025.pdf', '2.4 MB', 'https://hoirqrkdgbmvpwutwuwj.supabase.co/storage/v1/object/public/assets/assets/sample-pleading.pdf', 1),
-    (2, 1, 'Master Energy Distribution Agreement Exhibit A', 'Contract', 'Master_Energy_Exhibit_A.pdf', '4.8 MB', 'https://hoirqrkdgbmvpwutwuwj.supabase.co/storage/v1/object/public/assets/assets/sample-contract.pdf', 1),
-    (3, 2, 'Executive Employment & Stock Option Agreement', 'Contract', 'KPatel_Executive_Agreement.pdf', '1.7 MB', 'https://hoirqrkdgbmvpwutwuwj.supabase.co/storage/v1/object/public/assets/assets/sample-agreement.pdf', 1),
-    (4, 3, 'Amicus Curiae Brief on Regulatory Jurisdiction', 'Pleading', 'Amicus_Curiae_Brief_Maritime.pdf', '3.1 MB', 'https://hoirqrkdgbmvpwutwuwj.supabase.co/storage/v1/object/public/assets/assets/sample-brief.pdf', 1)
+    (1, 1, 'Verified Complaint & Petition for Injunction', 'Pleading', 'DelRosario_Verified_Complaint_2025.pdf', '2.4 MB', 'https://example.invalid/demo/sample-pleading.pdf', 1),
+    (2, 1, 'Master Energy Distribution Agreement Exhibit A', 'Contract', 'Master_Energy_Exhibit_A.pdf', '4.8 MB', 'https://example.invalid/demo/sample-contract.pdf', 1),
+    (3, 2, 'Executive Employment & Stock Option Agreement', 'Contract', 'KPatel_Executive_Agreement.pdf', '1.7 MB', 'https://example.invalid/demo/sample-agreement.pdf', 1),
+    (4, 3, 'Amicus Curiae Brief on Regulatory Jurisdiction', 'Pleading', 'Amicus_Curiae_Brief_Maritime.pdf', '3.1 MB', 'https://example.invalid/demo/sample-brief.pdf', 1)
 ON CONFLICT (document_id) DO NOTHING;
 
 -- ==============================================================================
@@ -155,6 +155,14 @@ VALUES
     ('cnt-001', 'Alexander Wright', 'a.wright@wrightventures.com', '+1-800-555-0301', 'Corporate & Commercial Litigation', 'Seeking legal representation for Series B equity restructuring and founder voting rights.', 'New'),
     ('cnt-002', 'Dr. Beatrice Campbell', 'b.campbell@biocaremed.org', '+1-800-555-0302', 'Intellectual Property & Patents', 'Urgent consultation requested regarding international patent filing for biotech device.', 'Contacted')
 ON CONFLICT (id) DO NOTHING;
+
+-- Synthetic consultation requests for the demo admin inbox. No real prospective clients.
+INSERT INTO public.consultations
+    (consultation_id, name, email, phone, service, message, preferred_date, preferred_time, timezone, status)
+VALUES
+    ('con-demo-001', 'Jordan Example', 'jordan@example.invalid', '+1-202-555-0101', 'Business formation', 'Demo request about entity setup and an operating agreement.', CURRENT_DATE + 7, '10:00', 'UTC', 'New'),
+    ('con-demo-002', 'Taylor Sample', 'taylor@example.invalid', '+1-202-555-0102', 'Contract review', 'Demo request for a vendor services agreement review.', CURRENT_DATE + 9, '14:30', 'UTC', 'Contacted')
+ON CONFLICT (consultation_id) DO NOTHING;
 
 -- ==============================================================================
 -- 9. SAMPLE SUBSCRIPTION PLAN (Admin Enterprise Retainer)
@@ -224,3 +232,4 @@ SELECT a.client_id, c.case_id, 'Next hearing scheduled', 'The substantive hearin
 FROM public.client_accounts a, public.cases c
 WHERE lower(a.email) = 'demo.client@example.com' AND c.case_no = 'NEX-2026-001'
   AND NOT EXISTS (SELECT 1 FROM public.notifications n WHERE n.client_id = a.client_id);
+

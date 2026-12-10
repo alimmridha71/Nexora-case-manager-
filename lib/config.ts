@@ -26,13 +26,10 @@ export const CONFIG = {
     get passwordHash(): string {
       return process.env.ADMIN_PASSWORD_HASH || '';
     },
-    // Fallback only when no hash is configured (plaintext env password)
+    // Development-only fallback. Production authentication is hash-only.
     get defaultPassword(): string {
       if (process.env.NODE_ENV === 'production') {
-        const hash = process.env.ADMIN_PASSWORD_HASH;
-        if (!hash) {
-          throw new Error('ADMIN_PASSWORD_HASH is mandatory in production mode.');
-        }
+        throw new Error('ADMIN_DEFAULT_PASSWORD is disabled in production. Set ADMIN_PASSWORD_HASH.');
       }
       const pwd = process.env.ADMIN_DEFAULT_PASSWORD;
       if (!pwd || pwd === 'your-secure-admin-password-here') {
@@ -86,3 +83,16 @@ export const CONFIG = {
 };
 
 export type AppConfig = typeof CONFIG;
+
+/** Fail at server startup if production auth could otherwise run without its required secrets. */
+export function assertProductionConfiguration(): void {
+  if (process.env.NODE_ENV !== 'production' || process.env.NEXT_RUNTIME === 'edge') return;
+  const missing: string[] = [];
+  if (!process.env.ADMIN_EMAIL) missing.push('ADMIN_EMAIL');
+  if (!process.env.ADMIN_PASSWORD_HASH) missing.push('ADMIN_PASSWORD_HASH');
+  if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) missing.push('SESSION_SECRET (32+ characters)');
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) missing.push('NEXT_PUBLIC_SUPABASE_URL');
+  if (!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) missing.push('NEXT_PUBLIC_SUPABASE_ANON_KEY');
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) missing.push('SUPABASE_SERVICE_ROLE_KEY');
+  if (missing.length) throw new Error(`Missing required production configuration: ${missing.join(', ')}`);
+}

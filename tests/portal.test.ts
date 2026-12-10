@@ -1,10 +1,13 @@
-import { describe, it, before } from 'node:test';
+import { describe, it, beforeAll } from 'vitest';
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 
-before(() => {
-  process.env.SESSION_SECRET = 'y'.repeat(40);
+const newTestSecret = () => randomBytes(32).toString('base64url');
+
+beforeAll(() => {
+  process.env.SESSION_SECRET = newTestSecret();
   process.env.ADMIN_EMAIL = 'admin@example.com';
-  process.env.ADMIN_DEFAULT_PASSWORD = 'plain-fallback-password';
+  process.env.ADMIN_DEFAULT_PASSWORD = newTestSecret();
   process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-placeholder';
 });
@@ -120,3 +123,4 @@ describe('case service validation', () => {
     assert.equal(UpdateCaseSchema.safeParse({ case_id: 1, status: 'inactive' }).success, true);
   });
 });
+

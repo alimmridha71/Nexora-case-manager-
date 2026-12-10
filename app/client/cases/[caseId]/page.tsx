@@ -5,6 +5,7 @@ import { requireClient } from '@/lib/auth';
 import { getServiceSupabase } from '@/lib/supabase';
 import { clientCanSeeCase, getActiveClient } from '@/lib/client-data';
 import { panelCls, statusBadgeCls } from '@/lib/ui';
+import ClientDocumentVersions from '@/components/ClientDocumentVersions';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +37,7 @@ export default async function ClientCasePage({ params }: { params: Promise<{ cas
       .order('event_id', { ascending: false }),
     supabase
       .from('case_files')
-      .select('file_id, file_name, size_bytes, created_at')
+      .select('file_id, file_name, size_bytes, created_at, version_group_id, version_number')
       .eq('case_id', caseId)
       .eq('client_visible', true)
       .order('created_at', { ascending: false }),
@@ -65,15 +66,7 @@ export default async function ClientCasePage({ params }: { params: Promise<{ cas
 
       <div className={panelCls}>
         <h2 className="font-serif font-bold text-lg text-white mb-4">Documents shared with you</h2>
-        <ul className="space-y-2">
-          {(files || []).map((f) => (
-            <li key={f.file_id} className="text-xs text-neutral-300">
-              <a href={`/api/files/${f.file_id}`} className="text-gold hover:underline">{f.file_name}</a>
-              <span className="text-neutral-500"> · {(f.size_bytes / 1024).toFixed(0)} KB · {new Date(f.created_at).toLocaleDateString()}</span>
-            </li>
-          ))}
-          {(!files || files.length === 0) && <li className="text-xs text-neutral-500">No documents have been shared yet.</li>}
-        </ul>
+        <ClientDocumentVersions files={files || []} />
       </div>
 
       <div className={panelCls}>
@@ -93,3 +86,4 @@ export default async function ClientCasePage({ params }: { params: Promise<{ cas
     </div>
   );
 }
+

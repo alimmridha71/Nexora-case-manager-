@@ -15,7 +15,7 @@ Next.js 16 App Router + Supabase (PostgreSQL, Storage). Two audiences, two separ
 | `npm run dev` / `npm run build` / `npm start` | develop / production build / serve |
 | `npm run lint` | strict type check; fails on unused code (no ESLint toolchain) |
 | `npm run typecheck` | plain type check |
-| `npm test` | unit tests (Node test runner + tsx) |
+| `npm test` | unit and component tests (Vitest) |
 | `npm run audit:prod` | `npm audit --omit=dev` |
 | `npm run hash-password -- "<pw>"` | create `ADMIN_PASSWORD_HASH` |
 | `npm run seed-demo` | set the demo client's password (see `scripts/seed-demo.mjs`) |
@@ -36,19 +36,27 @@ lib/
   cases-service.ts  case create/update/delete/list (shared by actions and REST)
   notify.ts         notifications (+ optional Resend email)   files.ts / storage.ts  uploads
   brand.ts          brand colors -> CSS variables              client-data.ts  ownership checks
-database/           schema.sql, seed.sql, migrations/001..004
-tests/              auth.test.ts, portal.test.ts
+database/           schema.sql, seed.sql, migrations/001..007
+tests/              auth, booking, file-access, portal, and UI component tests
 ```
 
 ## Rules that must not be broken
-1. **Every** admin server action calls `requireAdmin()` and every admin API handler calls `verifyAdminSession()` first. Middleware is an extra layer, never the only one.
+1. **Every** admin server action calls `requireAdmin()` and every admin API handler calls `verifyAdminSession()` first. Middleware is an extra layer, never the only one. Protected file downloads verify an admin or client session and enforce case access plus file visibility.
 2. Client pages/handlers must call `requireClient()` **and** `clientCanSeeCase(clientId, caseId)`; unknown or unshared ids return 404.
 3. The service-role client (`getServiceSupabase`) is server-only and used only after an auth check. Never import it into a client component.
-4. All tables have RLS enabled. Private tables have **no policies** (service role only). Only `contacts` (anon INSERT) and published site content have policies.
+4. All tables have RLS enabled. Private tables grant no direct `anon` or `authenticated` access; explicit `service_role` policies document server-only access. Only `consultations` (anon INSERT) and published site content have anon/authenticated policies.
 5. Token verification fails closed: if `revoked_tokens` cannot be read, the session is invalid.
 6. Notification emails stay generic. Case details are shown only after sign-in.
 7. No secrets or demo passwords in the repository; configuration comes from environment variables (`.env.example`).
 8. `'use server'` files may export async functions only; put constants in `lib/`.
+
+## Database and endpoint evidence
+- A fresh install runs `database/schema.sql`, which creates the base tables, foreign keys, lookup indexes, RLS policies, and invoker-security `clients` and `documents` views.
+- Existing installations apply only migrations newer than their recorded schema, in numeric order. Migrations `001`–`007` are upgrades; `007` creates consultations and the audit-facing views.
+- `clients` maps to `client_accounts`; `documents` maps to `case_files`. They are views, not duplicate tables. Private queries use the server-only service-role client after custom application-session and ownership checks. This is not Supabase Auth `auth.uid()` RLS.
+- `app/api/intake/route.ts` caps bodies at 16 KiB, validates with Zod, uses a honeypot and per-instance IP throttle, and writes only to `consultations`. `/cases` uses bounded inputs, generic failure responses, minimal output, and per-instance throttling.
+- `lib/cases-service.ts` validates case IDs and scopes updates/deletes with `.eq('case_id', caseId)`; each server-action caller calls `requireAdmin()` first. `app/api/files/[fileId]/route.ts` validates IDs, authenticates before its privileged query, then requires a client case grant and a client-visible file before signing a download.
+- See `docs/security-evidence.md` for the complete source-to-control map and the limits of the per-instance throttle.
 
 ## Conventions
 - TypeScript strict; validate all external input with `zod`.

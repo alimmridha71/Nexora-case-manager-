@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.8] - 2026-12-10
+
+- Require hashed admin credentials and validated production configuration at startup; remove the production plaintext password fallback.
+- Pin Node, Docker base image and `jose`; remove the unused `csstype` production dependency and committed TypeScript build cache.
+- Unify admin/client middleware guards and expand security, CI, VPS and Docker setup evidence.
+
+## [1.3.7] - 2026-12-10
+
+- Added a canonical consultations table with preferred date/time, timezone, RLS, and indexes; added compatibility views named `clients` and `documents`.
+- Exposed document version selection in the admin upload form and client download page.
+- Added timezone-aware consultation configuration and updated the fresh schema, migration 007, sample data, and setup/ERD/security documentation.
+- Replaced fixed test password fixtures with per-run random values; moved all unit tests to Vitest and added a rendered React component test for document versions.
+- Added Vibe96 audit evidence for schema names, access boundaries, build requirements and demo status.
+
+## [1.3.6] - 2026-12-10
+
+- Removed build-time Google Fonts network fetches; typography now uses local system fallback stacks so production builds are reproducible offline.
+- Corrected the JWT tampering test so it changes signed claims and reliably exercises signature rejection.
+- Expanded the single environment template with documented demo-client inputs and rewrote setup instructions for isolated Supabase, Vercel, Docker and reviewer-account verification.
+- Clarified that the app uses custom signed sessions and server-side authorization, not Supabase Auth session-based row policies; live deployment and reviewer logins still require environment verification.
+
 ## [1.3.4] - 2026-12-08
 
 - Required package-lock.json in Docker builds, version alignment and corrected documentation.

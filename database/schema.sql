@@ -17,7 +17,7 @@ BEGIN
     NEW.updated_at = timezone('utc'::text, now());
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = public, pg_temp;
 
 -- ==============================================================================
 -- 3. TABLE: users
@@ -278,6 +278,27 @@ CREATE TABLE IF NOT EXISTS public.contacts (
 CREATE INDEX IF NOT EXISTS idx_contacts_status     ON public.contacts(status);
 CREATE INDEX IF NOT EXISTS idx_contacts_created_at ON public.contacts(created_at);
 
+-- Canonical consultation table used by the public booking/intake flows. `contacts` remains
+-- for installations that still use the earlier general-inquiry form.
+CREATE TABLE IF NOT EXISTS public.consultations (
+    consultation_id TEXT PRIMARY KEY,
+    name            TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 100),
+    email           VARCHAR(120),
+    phone           VARCHAR(30),
+    service         TEXT NOT NULL DEFAULT 'General Legal Inquiry',
+    message         TEXT,
+    preferred_date  DATE,
+    preferred_time  TIME,
+    timezone        TEXT NOT NULL DEFAULT 'UTC',
+    status          TEXT NOT NULL DEFAULT 'New' CHECK (status IN ('New', 'Contacted', 'Retained', 'Closed')),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    CHECK (email IS NOT NULL OR phone IS NOT NULL),
+    CHECK ((preferred_date IS NULL) = (preferred_time IS NULL))
+);
+CREATE INDEX IF NOT EXISTS idx_consultations_status ON public.consultations(status);
+CREATE INDEX IF NOT EXISTS idx_consultations_created_at ON public.consultations(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_consultations_preferred_slot ON public.consultations(preferred_date, preferred_time);
+
 -- ==============================================================================
 -- 14. TABLE: subscriptions
 -- ==============================================================================
@@ -329,7 +350,8 @@ CREATE INDEX IF NOT EXISTS idx_revoked_tokens_expires_at ON public.revoked_token
 -- Purge helper: the app also deletes expired rows on every logout.
 -- Optional schedule (Supabase pg_cron): SELECT cron.schedule('purge-revoked-tokens', '0 * * * *', 'SELECT public.purge_expired_revoked_tokens()');
 CREATE OR REPLACE FUNCTION public.purge_expired_revoked_tokens()
-RETURNS void LANGUAGE sql AS $$ DELETE FROM public.revoked_tokens WHERE expires_at < now(); $$;
+RETURNS void LANGUAGE sql SET search_path = public, pg_temp
+AS $$ DELETE FROM public.revoked_tokens WHERE expires_at < now(); $$;
 
 -- ==============================================================================
 -- 18. CLIENT PORTAL: client_accounts, client_case_access, case_events, notifications
@@ -400,13 +422,22 @@ CREATE TABLE IF NOT EXISTS public.case_files (
 CREATE INDEX IF NOT EXISTS idx_case_files_case ON public.case_files(case_id);
 CREATE INDEX IF NOT EXISTS idx_case_files_versions ON public.case_files(version_group_id, version_number DESC);
 
+-- Stable audit-facing names over the app's existing client and document tables.
+-- These invoker-security views preserve RLS on their underlying tables.
+CREATE OR REPLACE VIEW public.clients WITH (security_invoker = true) AS
+SELECT client_id, email, full_name, mobile, is_active, created_at FROM public.client_accounts;
+CREATE OR REPLACE VIEW public.documents WITH (security_invoker = true) AS
+SELECT file_id, case_id, file_name, content_type, size_bytes, client_visible,
+       version_group_id, version_number, created_at FROM public.case_files;
+REVOKE ALL ON public.clients, public.documents FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.clients, public.documents TO service_role;
+
 
 -- ==============================================================================
 -- 17. ROW LEVEL SECURITY (RLS)
--- Model: every table has RLS enabled. The application reads and writes private data ONLY through
--- server-side code that uses the service-role key (which bypasses RLS) after verifying the admin
--- session. Therefore private tables have NO policies: anon and authenticated roles get no access.
--- The only policies are the deliberate public ones below.
+-- Model: every table has RLS enabled. Public content and intake have narrow policies. Private
+-- tables are available only to service_role (used by server code after application auth checks);
+-- anon and authenticated roles have no private-table policies.
 -- ==============================================================================
 ALTER TABLE public.users          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.practice_areas ENABLE ROW LEVEL SECURITY;
@@ -419,6 +450,7 @@ ALTER TABLE public.cases          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.case_detail    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.case_documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.contacts       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.consultations  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.subscriptions  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_logs     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.revoked_tokens ENABLE ROW LEVEL SECURITY;
@@ -437,6 +469,18 @@ CREATE POLICY "Anon public intake insert only"
         AND (email IS NOT NULL OR phone IS NOT NULL)
     );
 
+DROP POLICY IF EXISTS "Anon consultation request insert only" ON public.consultations;
+CREATE POLICY "Anon consultation request insert only"
+    ON public.consultations FOR INSERT TO anon
+    WITH CHECK (
+        name IS NOT NULL AND length(name) BETWEEN 2 AND 100
+        AND (email IS NOT NULL OR phone IS NOT NULL)
+    );
+REVOKE ALL ON public.consultations FROM PUBLIC, authenticated;
+REVOKE SELECT, UPDATE, DELETE ON public.consultations FROM anon;
+GRANT INSERT ON public.consultations TO anon;
+GRANT ALL ON public.consultations TO service_role;
+
 -- Public website content: only published / active rows are visible to visitors.
 DROP POLICY IF EXISTS "Public read active practice_areas" ON public.practice_areas;
 CREATE POLICY "Public read active practice_areas"
@@ -450,6 +494,21 @@ DROP POLICY IF EXISTS "Public read published site_content" ON public.site_conten
 CREATE POLICY "Public read published site_content"
     ON public.site_content FOR SELECT TO anon, authenticated USING (status = 'published');
 
--- Intentionally NO policies on: users, court, case_type, assistant, cases, case_detail,
--- case_documents, subscriptions, audit_logs, revoked_tokens, client_accounts, client_case_access,
--- case_events, notifications, case_files (service-role access only).
+-- Explicit service-role policies document which server-side role owns private table access.
+-- service_role also has BYPASSRLS; keep it server-only and never expose it to a client bundle.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'users', 'court', 'case_type', 'assistant', 'cases', 'case_detail',
+    'case_documents', 'subscriptions', 'audit_logs', 'revoked_tokens', 'consultations',
+    'client_accounts', 'client_case_access', 'case_events', 'notifications', 'case_files'
+  ] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', 'Service role only', t);
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I FOR ALL TO service_role USING (true) WITH CHECK (true)',
+      'Service role only', t
+    );
+  END LOOP;
+END $$;
+

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getClientSupabase } from '@/lib/supabase';
 import { z } from 'zod';
+import { getBookingTimeZone, validateBookingSlot } from '@/lib/booking';
 
 // Zod validation schema for public consultation intake
 const IntakeSchema = z.object({
@@ -9,6 +10,8 @@ const IntakeSchema = z.object({
   phone: z.string().trim().max(30).optional().or(z.literal('')),
   service: z.string().trim().max(100).default('General Legal Consultation'),
   message: z.string().trim().max(2000, 'Message max 2000 characters').optional().or(z.literal('')),
+  preferred_date: z.string().optional().or(z.literal('')),
+  preferred_time: z.string().optional().or(z.literal('')),
   website_url: z.string().optional(), // Anti-bot honeypot field
 }).refine((data) => Boolean(data.email || data.phone), {
   message: 'Either email address or telephone number is required.',
@@ -78,19 +81,25 @@ export async function POST(request: Request) {
       );
     }
 
-    const { name, email, phone, service, message } = parseResult.data;
-    const recordId = 'cnt_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const { name, email, phone, service, message, preferred_date, preferred_time } = parseResult.data;
+    if ((preferred_date || preferred_time) && (!preferred_date || !preferred_time || !validateBookingSlot(preferred_date, preferred_time))) {
+      return NextResponse.json({ error: 'Choose a valid preferred date and time.' }, { status: 400 });
+    }
+    const recordId = 'con_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
 
-    // Uses public anon client to adhere to contacts anon INSERT-only RLS policy
+    // Uses public anon client with the consultations anon INSERT-only RLS policy.
     const supabase = getClientSupabase();
-    const { error } = await supabase.from('contacts').insert([
+    const { error } = await supabase.from('consultations').insert([
       {
-        id: recordId,
+        consultation_id: recordId,
         name,
         email: email || null,
         phone: phone || null,
         service: service || 'General Legal Consultation',
         message: message || null,
+        preferred_date: preferred_date || null,
+        preferred_time: preferred_time || null,
+        timezone: getBookingTimeZone(),
         status: 'New',
         created_at: new Date().toISOString(),
       },
@@ -114,3 +123,4 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Server error processing intake' }, { status: 500 });
   }
 }
+

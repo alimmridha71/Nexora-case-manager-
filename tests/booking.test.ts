@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { validateBookingSlot } from '../lib/booking';
 describe('consultation slot input', () => {
@@ -7,3 +7,4 @@ describe('consultation slot input', () => {
     for (const [date,time] of [['2027-02-30','09:30'],['2027-01-20','25:30'],['x','09:30'],['2027-01-20','09:99']]) assert.equal(validateBookingSlot(date,time),false);
   });
 });
+

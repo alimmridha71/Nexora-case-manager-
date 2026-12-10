@@ -1,11 +1,15 @@
 // Run with: npm test   (Node's built-in test runner + tsx; no extra test framework)
-import { describe, it, before } from 'node:test';
+import { describe, it, beforeAll } from 'vitest';
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 
-before(() => {
-  process.env.SESSION_SECRET = 'x'.repeat(40);
+const newTestSecret = () => randomBytes(32).toString('base64url');
+const fallbackPassword = newTestSecret();
+
+beforeAll(() => {
+  process.env.SESSION_SECRET = newTestSecret();
   process.env.ADMIN_EMAIL = 'admin@example.com';
-  process.env.ADMIN_DEFAULT_PASSWORD = 'plain-fallback-password';
+  process.env.ADMIN_DEFAULT_PASSWORD = fallbackPassword;
   process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-placeholder';
 });
@@ -18,17 +22,19 @@ const fakeClient = (result: { data: unknown; error: { message: string } | null }
 describe('password verification', () => {
   it('verifies a scrypt hash and rejects a wrong password', async () => {
     const { hashPassword, verifyAdminPassword } = await import('../lib/auth/password');
-    const hash = hashPassword('a-very-long-password');
+    const testPassword = newTestSecret();
+    const wrongPassword = newTestSecret();
+    const hash = hashPassword(testPassword);
     process.env.ADMIN_PASSWORD_HASH = hash;
     assert.ok(hash.startsWith('scrypt:'));
-    assert.equal(verifyAdminPassword('a-very-long-password'), true);
-    assert.equal(verifyAdminPassword('wrong-password'), false);
+    assert.equal(verifyAdminPassword(testPassword), true);
+    assert.equal(verifyAdminPassword(wrongPassword), false);
     delete process.env.ADMIN_PASSWORD_HASH;
   });
 
   it('falls back to the env password and compares without a length leak', async () => {
     const { verifyAdminPassword, safeEqual } = await import('../lib/auth/password');
-    assert.equal(verifyAdminPassword('plain-fallback-password'), true);
+    assert.equal(verifyAdminPassword(fallbackPassword), true);
     assert.equal(verifyAdminPassword('short'), false);
     assert.equal(safeEqual('abc', 'abcd'), false);
     assert.equal(safeEqual('abc', 'abc'), true);
@@ -47,7 +53,11 @@ describe('admin tokens', () => {
   it('rejects tampered and malformed tokens', async () => {
     const { createAdminToken, verifyTokenSignature } = await import('../lib/auth/token');
     const token = await createAdminToken('admin@example.com');
-    assert.equal(await verifyTokenSignature(token.slice(0, -2) + 'xx'), null);
+    const [header, payload, signature] = token.split('.');
+    const changedClaims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    changedClaims.email = 'attacker@example.com';
+    const tampered = `${header}.${Buffer.from(JSON.stringify(changedClaims)).toString('base64url')}.${signature}`;
+    assert.equal(await verifyTokenSignature(tampered), null);
     assert.equal(await verifyTokenSignature('not-a-jwt'), null);
   });
 });
@@ -72,3 +82,4 @@ describe('revocation', () => {
     assert.equal(await isRevoked('gone-jti', fakeClient({ data: row, error: null })), true);
   });
 });
+

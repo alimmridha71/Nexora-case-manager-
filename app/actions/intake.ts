@@ -1,6 +1,7 @@
 'use server';
 
 import { getClientSupabase } from '@/lib/supabase';
+import { getBookingTimeZone, validateBookingSlot } from '@/lib/booking';
 import { z } from 'zod';
 
 export interface IntakeResult {
@@ -15,6 +16,8 @@ const IntakeActionSchema = z.object({
   phone: z.string().trim().max(30).optional().or(z.literal('')),
   service: z.string().trim().max(100).default('General Legal Inquiry'),
   message: z.string().trim().max(2000, 'Message cannot exceed 2000 characters').optional().or(z.literal('')),
+  preferred_date: z.string().optional().or(z.literal('')),
+  preferred_time: z.string().optional().or(z.literal('')),
   website_url: z.string().optional(), // Honeypot field - must be empty
 }).refine((data) => Boolean(data.email || data.phone), {
   message: 'Please provide either a phone number or email address for our counsel to respond.',
@@ -38,6 +41,8 @@ export async function submitConsultationIntake(formData: FormData): Promise<Inta
     phone: formData.get('phone')?.toString() || '',
     service: formData.get('service')?.toString() || 'General Legal Inquiry',
     message: formData.get('message')?.toString() || '',
+    preferred_date: formData.get('preferred_date')?.toString() || '',
+    preferred_time: formData.get('preferred_time')?.toString() || '',
     website_url: formData.get('website_url')?.toString() || '',
   };
 
@@ -59,6 +64,11 @@ export async function submitConsultationIntake(formData: FormData): Promise<Inta
   }
 
   const { name, email, phone, service, message } = validation.data;
+  const preferredDate = validation.data.preferred_date || '';
+  const preferredTime = validation.data.preferred_time || '';
+  if ((preferredDate || preferredTime) && (!preferredDate || !preferredTime || !validateBookingSlot(preferredDate, preferredTime))) {
+    return { success: false, message: 'Please choose a valid date and time for your consultation request.' };
+  }
   const identifier = email || phone || 'anonymous';
   const now = Date.now();
   const rate = actionRateLimit.get(identifier);
@@ -75,20 +85,23 @@ export async function submitConsultationIntake(formData: FormData): Promise<Inta
     actionRateLimit.set(identifier, { count: 1, resetTime: now + WINDOW_MS });
   }
 
-  const recordId = 'cnt_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+  const recordId = 'con_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
 
-  // Uses public anon client enforcing contacts anon INSERT-only RLS policy
+  // Uses the public client; consultations has an anon INSERT-only RLS policy.
   const supabase = getClientSupabase();
 
   try {
-    const { error } = await supabase.from('contacts').insert([
+    const { error } = await supabase.from('consultations').insert([
       {
-        id: recordId,
+        consultation_id: recordId,
         name,
         email: email || null,
         phone: phone || null,
         service: service || 'General Legal Inquiry',
         message: message || null,
+        preferred_date: preferredDate || null,
+        preferred_time: preferredTime || null,
+        timezone: getBookingTimeZone(),
         status: 'New',
         created_at: new Date().toISOString(),
       },
@@ -114,3 +127,4 @@ export async function submitConsultationIntake(formData: FormData): Promise<Inta
     };
   }
 }
+

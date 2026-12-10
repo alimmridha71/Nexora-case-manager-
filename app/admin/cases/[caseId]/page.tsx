@@ -32,7 +32,7 @@ export default async function AdminCaseDetailPage({ params }: { params: Promise<
     supabase.from('case_events').select('*').eq('case_id', caseId).order('event_date', { ascending: false }).order('event_id', { ascending: false }),
     supabase.from('client_case_access').select('client_accounts(client_id, full_name, email)').eq('case_id', caseId),
     supabase.from('client_accounts').select('client_id, full_name, email').eq('is_active', true).order('full_name'),
-    supabase.from('case_files').select('file_id, file_name, size_bytes, client_visible, created_at').eq('case_id', caseId).order('created_at', { ascending: false }),
+    supabase.from('case_files').select('file_id, file_name, size_bytes, client_visible, created_at, version_group_id, version_number').eq('case_id', caseId).order('created_at', { ascending: false }),
   ]);
 
   const linked = (access || []).map((a: any) => a.client_accounts).filter(Boolean) as { client_id: number; full_name: string; email: string }[];
@@ -138,7 +138,7 @@ export default async function AdminCaseDetailPage({ params }: { params: Promise<
             <li key={f.file_id} className="flex items-center justify-between gap-3 text-xs text-neutral-300">
               <span>
                 <a href={`/api/files/${f.file_id}`} className="text-gold hover:underline">{f.file_name}</a>
-                <span className="text-neutral-500"> · {(f.size_bytes / 1024).toFixed(0)} KB · {f.client_visible ? 'shared with client' : 'internal'}</span>
+                <span className="text-neutral-500"> · v{f.version_number} · {(f.size_bytes / 1024).toFixed(0)} KB · {f.client_visible ? 'shared with client' : 'internal'}</span>
               </span>
               <ActionForm action={deleteCaseFileAction} submitLabel="Delete" buttonClassName={smallBtnCls} className="flex" confirmMessage="Delete this file permanently?">
                 <input type="hidden" name="file_id" value={f.file_id} />
@@ -150,6 +150,13 @@ export default async function AdminCaseDetailPage({ params }: { params: Promise<
         <ActionForm action={uploadCaseFileAction} submitLabel="Upload file" className="space-y-3">
           <input type="hidden" name="case_id" value={caseId} />
           <div><label className={labelCls}>File (PDF, PNG, JPG, TXT, DOCX, max 4 MB)</label><input type="file" name="file" required accept={ACCEPT_ATTRIBUTE} className={inputCls} /></div>
+          <div>
+            <label className={labelCls}>Add a new version to an existing document (optional)</label>
+            <select name="previous_file_id" defaultValue="" className={inputCls}>
+              <option value="">Start a new document version group</option>
+              {(files || []).map((f) => <option key={f.file_id} value={f.file_id}>{f.file_name} — current v{f.version_number}</option>)}
+            </select>
+          </div>
           <div className="flex flex-wrap gap-6">
             <label className="text-xs text-neutral-300 flex items-center gap-2"><input type="checkbox" name="client_visible" /> Share with client</label>
             <label className="text-xs text-neutral-300 flex items-center gap-2"><input type="checkbox" name="notify" /> Notify client</label>
@@ -167,3 +174,4 @@ export default async function AdminCaseDetailPage({ params }: { params: Promise<
     </div>
   );
 }
+

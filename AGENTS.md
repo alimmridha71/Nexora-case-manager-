@@ -64,10 +64,10 @@ Nexora-Law-Firm/
 
 ## 🛠️ Tech Stack & Pinned Dependencies
 
-- **Framework**: Next.js 16.4.3 (App Router, Server Actions, Server Components)
+- **Framework**: Next.js 16.5.1 (App Router, Server Actions, Server Components)
 - **UI Library**: React 19.3.1
-- **Styling**: Tailwind CSS 3.4.14 + PostCSS 8.5.32
-- **Icons**: Lucide React 0.453.0 & Lucide CDN for static previews
+- **Styling**: Tailwind CSS 3.4.19 + PostCSS 8.5.32
+- **Icons**: Lucide React 0.577.0
 - **Database / Backend**: Supabase (`@supabase/supabase-js` 2.118.0)
 - **Runtime**: Node.js >= 22.x
 
@@ -76,11 +76,11 @@ Nexora-Law-Firm/
 ## 🔐 Security, Authorization & Intake Data Isolation
 
 ### 1. Data Isolation Model
-- **Public Consultation Intake**: The `contacts` table allows `anon` role **INSERT ONLY**. Anonymous visitors can submit consultations, but cannot read, list, update, or delete records (no SELECT/UPDATE/DELETE policy exists for anon).
-- **Role-Gated Mutations**: All modifications to `cases`, `hearings`, `documents`, and `contacts` require an authenticated session verified server-side.
+- **Public Consultation Intake**: The `consultations` table allows `anon` role **INSERT ONLY**. Anonymous visitors can submit requests, but cannot read, update, or delete records. `contacts` remains as a legacy table.
+- **Role-Gated Mutations**: All modifications to cases, hearings, document versions, clients, and private files require an authenticated session verified server-side. Public consultation inserts are the sole anonymous write path.
 - **Admin Verification (`lib/auth/`)**: Every server action calls `requireAdmin()` and every API route handler calls `verifyAdminSession()` as its first statement (middleware is a second layer, not the only one). `verifyToken` is the single verifier: HS256 signature + expiry, then the `revoked_tokens` lookup, which **fails closed** on any database error.
-- **Revocation store**: `revoked_tokens` is read/written only with the server-side service-role client; RLS is on with no policies. Rows are purged on logout once expired.
-- **Private tables have no RLS policies**: all private data is accessed server-side with the service-role key after the admin check. Only `contacts` (anon INSERT) and published site content (public SELECT) have policies.
+- **Revocation store**: `revoked_tokens` is read/written only with the server-side service-role client; an explicit service-role policy documents server-only access. Rows are purged on logout once expired.
+- **Private-table access**: RLS is on and private tables have no direct `anon`/`authenticated` policies. Server-side application checks run before service-role queries. `consultations` is anon INSERT only; published site content is public SELECT.
 
 ### 2. Practice Content Location
 - **Database Tables**: Practice areas are stored in `practice_areas` with indexed `slug`, `status`, and `created_at`.
@@ -137,7 +137,7 @@ The project requires the following environment variables documented in `.env.exa
 | `SESSION_SECRET` | Server-Side Only | Cryptographic secret for signing HMAC-SHA256 JWT sessions |
 | `ADMIN_EMAIL` | Server-Side Only | Administrator login email (e.g. `admin@example.com`) |
 | `ADMIN_PASSWORD_HASH` | Server-Side Only | Recommended: scrypt hash from `npm run hash-password` |
-| `ADMIN_DEFAULT_PASSWORD` | Server-Side Only | Fallback plaintext password, used only when no hash is set |
+| `ADMIN_DEFAULT_PASSWORD` | Server-Side Only | Development-only fallback; production rejects it and requires `ADMIN_PASSWORD_HASH` |
 
 ---
 
@@ -146,14 +146,14 @@ The project requires the following environment variables documented in `.env.exa
 In accordance with production security standards:
 - **Admin Portal**: `/admin/login`
 - **Administrator Email**: set via `ADMIN_EMAIL` (no default login exists)
-- **Password**: Set `ADMIN_PASSWORD_HASH` (preferred) or `ADMIN_DEFAULT_PASSWORD` during deployment. Zero passwords exist in the codebase or documentation.
+- **Password**: Production requires `ADMIN_PASSWORD_HASH`; `ADMIN_DEFAULT_PASSWORD` is development-only. Zero passwords exist in the codebase or documentation.
 
 ## 🛠️ Commands & Conventions
 
 | Command | Purpose |
 |---|---|
 | `npm run lint` | Strict type check, fails on unused imports/variables |
-| `npm test` | Auth unit tests (Node test runner + tsx) |
+| `npm test` | Auth, booking, policy and UI component tests (Vitest) |
 | `npm run audit:prod` | `npm audit --omit=dev` (last result: 0 vulnerabilities) |
 | `npm run typecheck` | Plain type check |
 | `npm run hash-password -- "<password>"` | Generate `ADMIN_PASSWORD_HASH` |

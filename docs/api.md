@@ -1,8 +1,8 @@
 # Nexora Law Platform API & Actions Reference
 
 ## Public Endpoints
-- `POST /api/intake`: Case intake form submission (Zod validated).
-- Payload: `client_name`, `email`, `phone`, `case_type`, `message`
+- `POST /api/intake`: Consultation request (Zod validated; 16 KiB body cap, honeypot, and per-instance IP rate limit). The only database target is `consultations`, with anonymous INSERT-only RLS.
+- Payload: `name` (or legacy `client_name`), `email`, `phone`, `service` (or legacy `case_type`), `message`, and optional `preferred_date` / `preferred_time`.
 
 ### Example Request
 ```json
@@ -16,7 +16,7 @@
 ```
 
 ### Responses
-- `200 OK`: Intake inquiry submitted successfully.
+- `201 Created`: Consultation request submitted; it is not a confirmed appointment.
 - `400 Bad Request`: Validation failure on input fields.
 - `429 Too Many Requests`: Rate limiter exceeded.
 
@@ -48,7 +48,7 @@
 ## Server Actions Reference
 
 ### Public Server Actions
-- `submitIntakeAction(formData: FormData)`: Validates and persists public consultation requests into `contacts` table.
+- `submitConsultationIntake(formData: FormData)`: Validates/rate-limits public inquiries and persists consultation requests in `consultations`; preferred slots are recorded with an IANA timezone and are not confirmed bookings.
 
 ### Administrative Server Actions (`app/actions/cases.ts`, `app/actions/admin.ts`)
 - `adminLoginAction(formData: FormData)`: Authenticates administrator using timing-safe password verification and issues HTTP-only session JWT.
