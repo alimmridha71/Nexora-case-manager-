@@ -141,10 +141,10 @@ ON CONFLICT (case_detail_id) DO NOTHING;
 -- ==============================================================================
 INSERT INTO public.case_documents (document_id, case_id, title, category, file_name, file_size, file_url, uploaded_by)
 VALUES
-    (1, 1, 'Verified Complaint & Petition for Injunction', 'Pleading', 'DelRosario_Verified_Complaint_2025.pdf', '2.4 MB', 'https://hoirqrkdgbmvpwutwuwj.supabase.co/storage/v1/object/public/assets/assets/sample-pleading.pdf', 1),
-    (2, 1, 'Master Energy Distribution Agreement Exhibit A', 'Contract', 'Master_Energy_Exhibit_A.pdf', '4.8 MB', 'https://hoirqrkdgbmvpwutwuwj.supabase.co/storage/v1/object/public/assets/assets/sample-contract.pdf', 1),
-    (3, 2, 'Executive Employment & Stock Option Agreement', 'Contract', 'KPatel_Executive_Agreement.pdf', '1.7 MB', 'https://hoirqrkdgbmvpwutwuwj.supabase.co/storage/v1/object/public/assets/assets/sample-agreement.pdf', 1),
-    (4, 3, 'Amicus Curiae Brief on Regulatory Jurisdiction', 'Pleading', 'Amicus_Curiae_Brief_Maritime.pdf', '3.1 MB', 'https://hoirqrkdgbmvpwutwuwj.supabase.co/storage/v1/object/public/assets/assets/sample-brief.pdf', 1)
+    (1, 1, 'Verified Complaint & Petition for Injunction', 'Pleading', 'DelRosario_Verified_Complaint_2025.pdf', '2.4 MB', 'https://example.invalid/demo/sample-pleading.pdf', 1),
+    (2, 1, 'Master Energy Distribution Agreement Exhibit A', 'Contract', 'Master_Energy_Exhibit_A.pdf', '4.8 MB', 'https://example.invalid/demo/sample-contract.pdf', 1),
+    (3, 2, 'Executive Employment & Stock Option Agreement', 'Contract', 'KPatel_Executive_Agreement.pdf', '1.7 MB', 'https://example.invalid/demo/sample-agreement.pdf', 1),
+    (4, 3, 'Amicus Curiae Brief on Regulatory Jurisdiction', 'Pleading', 'Amicus_Curiae_Brief_Maritime.pdf', '3.1 MB', 'https://example.invalid/demo/sample-brief.pdf', 1)
 ON CONFLICT (document_id) DO NOTHING;
 
 -- ==============================================================================
@@ -224,3 +224,4 @@ SELECT a.client_id, c.case_id, 'Next hearing scheduled', 'The substantive hearin
 FROM public.client_accounts a, public.cases c
 WHERE lower(a.email) = 'demo.client@example.com' AND c.case_no = 'NEX-2026-001'
   AND NOT EXISTS (SELECT 1 FROM public.notifications n WHERE n.client_id = a.client_id);
+
