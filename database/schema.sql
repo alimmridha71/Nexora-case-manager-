@@ -17,7 +17,7 @@ BEGIN
     NEW.updated_at = timezone('utc'::text, now());
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET search_path = public, pg_temp;
 
 -- ==============================================================================
 -- 3. TABLE: users
@@ -329,7 +329,8 @@ CREATE INDEX IF NOT EXISTS idx_revoked_tokens_expires_at ON public.revoked_token
 -- Purge helper: the app also deletes expired rows on every logout.
 -- Optional schedule (Supabase pg_cron): SELECT cron.schedule('purge-revoked-tokens', '0 * * * *', 'SELECT public.purge_expired_revoked_tokens()');
 CREATE OR REPLACE FUNCTION public.purge_expired_revoked_tokens()
-RETURNS void LANGUAGE sql AS $$ DELETE FROM public.revoked_tokens WHERE expires_at < now(); $$;
+RETURNS void LANGUAGE sql SET search_path = public, pg_temp
+AS $$ DELETE FROM public.revoked_tokens WHERE expires_at < now(); $$;
 
 -- ==============================================================================
 -- 18. CLIENT PORTAL: client_accounts, client_case_access, case_events, notifications
@@ -403,10 +404,9 @@ CREATE INDEX IF NOT EXISTS idx_case_files_versions ON public.case_files(version_
 
 -- ==============================================================================
 -- 17. ROW LEVEL SECURITY (RLS)
--- Model: every table has RLS enabled. The application reads and writes private data ONLY through
--- server-side code that uses the service-role key (which bypasses RLS) after verifying the admin
--- session. Therefore private tables have NO policies: anon and authenticated roles get no access.
--- The only policies are the deliberate public ones below.
+-- Model: every table has RLS enabled. Public content and intake have narrow policies. Private
+-- tables are available only to service_role (used by server code after application auth checks);
+-- anon and authenticated roles have no private-table policies.
 -- ==============================================================================
 ALTER TABLE public.users          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.practice_areas ENABLE ROW LEVEL SECURITY;
@@ -450,6 +450,21 @@ DROP POLICY IF EXISTS "Public read published site_content" ON public.site_conten
 CREATE POLICY "Public read published site_content"
     ON public.site_content FOR SELECT TO anon, authenticated USING (status = 'published');
 
--- Intentionally NO policies on: users, court, case_type, assistant, cases, case_detail,
--- case_documents, subscriptions, audit_logs, revoked_tokens, client_accounts, client_case_access,
--- case_events, notifications, case_files (service-role access only).
+-- Explicit service-role policies document which server-side role owns private table access.
+-- service_role also has BYPASSRLS; keep it server-only and never expose it to a client bundle.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'users', 'court', 'case_type', 'assistant', 'cases', 'case_detail',
+    'case_documents', 'subscriptions', 'audit_logs', 'revoked_tokens',
+    'client_accounts', 'client_case_access', 'case_events', 'notifications', 'case_files'
+  ] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', 'Service role only', t);
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I FOR ALL TO service_role USING (true) WITH CHECK (true)',
+      'Service role only', t
+    );
+  END LOOP;
+END $$;
+
