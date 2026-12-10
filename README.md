@@ -4,9 +4,9 @@
 
 [![CI](https://github.com/alimmridha71/Nexora-case-manager-/actions/workflows/ci.yml/badge.svg)](https://github.com/alimmridha71/Nexora-case-manager-/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.3.6-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.7-blue.svg)](CHANGELOG.md)
 
-Demo URL: [nexora-case-manager.vercel.app](https://nexora-case-manager.vercel.app/). The source archive does not prove that the current deployment, database, or demo logins are working; verify them using `HowToSetup.md` before presenting the demo as ready.
+Demo URL: [nexora-case-manager.vercel.app](https://nexora-case-manager.vercel.app/). The v1.3.7 source is deployed to Vercel production on Node 22; `/admin/login` and `/client/login` return HTTP 200. The connected Supabase project has synthetic demo cases, a client account, timeline events and consultation requests.
 
 ## What you get
 
@@ -33,9 +33,9 @@ Demo URL: [nexora-case-manager.vercel.app](https://nexora-case-manager.vercel.ap
 | 5 | White-label branding from environment variables | `lib/config.ts`, `lib/brand.ts`, `tailwind.config.ts`, `app/layout.tsx` |
 
 ## Demo
-Live URL: https://nexora-case-manager.vercel.app/ — sample data comes from `database/seed.sql` (cases, timeline, intake submissions, a demo client). Demo credentials are **not** stored in this repository; they are in the buyer datasheet. Create the demo client password with `npm run seed-demo` (see `HowToSetup.md`).
+Live URL: https://nexora-case-manager.vercel.app/. Sign in at `/admin/login` with `demo.admin@example.com` or at `/client/login` with `demo.client@example.com`. The isolated Supabase project contains synthetic cases, client-visible timeline entries and consultation requests; the demo client is linked to `NEX-2026-001`.
 
-The live deployment, demo accounts, and protected-route behavior must be verified against the isolated demo environment before they are described as working. This source archive contains no reviewer passwords.
+Demo passwords are held in encrypted Vercel settings and should be shared with reviewers through a private channel. Both production sign-in pages return HTTP 200; verify successful sessions with the current reviewer credentials before claiming the login flow was tested.
 
 ## Security model
 - Separate admin and client sessions (different JWT roles and cookies); a client token can never pass the admin guard.
@@ -154,17 +154,21 @@ All tables are created from scratch in `database/schema.sql`:
 
 | Table | Purpose | Indexes / Keys |
 |---|---|---|
-| `users` | Multi-role accounts (admin, lawyer, client, assistant) | PK `id`, UNIQUE `email`, `role` |
+| `users` | Legacy firm accounts and role names | PK `user_id`, unique email/phone, checked `role` |
 | `practice_areas` | Law firm practice areas and specialty descriptions | PK `id`, UNIQUE `slug`, INDEX `slug`, `status`, `created_at` |
 | `attorneys` | Attorney bios, bar admissions, titles, and photos | PK `id`, UNIQUE `slug`, INDEX `slug`, `status`, `created_at` |
 | `site_content` | Dynamic firm content, hero copy, and metadata | PK `id`, UNIQUE `section_key`, INDEX `section_key`, `status` |
 | `court` | Court registry and jurisdictions | PK `id`, `name` |
 | `case_type` | Case categorization | PK `id`, `name` |
 | `assistant` | Legal assistant profiles | PK `id`, `user_id` FK |
-| `cases` | Core client litigation records | PK `id`, `case_number`, `client_id` FK |
-| `case_detail` | Hearing history, orders, diary | PK `id`, `case_id` FK |
-| `case_documents` | Document vault (Supabase Storage) | PK `id`, `case_id` FK |
-| `contacts` | Website consultation inquiry submissions | PK `id`, INDEX `status`, `created_at` |
+| `cases` | Core case records | PK `case_id`, unique `case_no`, indexed court/type/owner references |
+| `case_detail`, `case_events` | Hearing history and client-visible timeline | PKs, indexed case/date lookups |
+| `case_documents`, `case_files` | Legacy file metadata and versioned private-bucket files | PKs, indexed case/version lookups |
+| `client_accounts`, `client_case_access` | Client sign-in accounts and explicit case grants | PKs, unique normalized email, indexed case access |
+| `consultations` | Public consultation requests with preferred date/time/timezone | PK `consultation_id`, indexed status/date |
+| `contacts` | Legacy general-inquiry storage retained for compatibility | PK `id`, indexed status/created time |
+| `clients`, `documents` | Invoker-security views over `client_accounts` and `case_files` | Base table RLS remains in force |
+| `audit_logs`, `revoked_tokens` | Audit trail and server-side session revocation | PKs, indexed lookup/expiry fields |
 | `subscriptions` | Subscription plans & retainer records | PK `id`, `user_id` FK |
 
 ---
@@ -172,7 +176,7 @@ All tables are created from scratch in `database/schema.sql`:
 ## 🔐 Security & RLS Policy Isolation
 
 - **Row Level Security (RLS)** is enabled across all application tables.
-- **Intake Isolation**: The `contacts` table strictly allows `anon` role **INSERT ONLY**. Anonymous visitors cannot SELECT, UPDATE, or DELETE consultation entries.
+- **Intake Isolation**: `consultations` allows `anon` **INSERT only**. Anonymous visitors cannot read, update, or delete requests. `contacts` remains for older installs.
 - **Private Data**: Private tables have no direct `anon` or `authenticated` policies. The server uses the service-role client only after custom app-session and ownership checks. This is not Supabase Auth or user-scoped RLS.
 - **Role Verification**: Mutating endpoints verify the required admin or client session server-side using cryptographic session validation.
 - See [SECURITY.md](SECURITY.md) for vulnerability reporting.
@@ -191,42 +195,39 @@ All tables are created from scratch in `database/schema.sql`:
 
 See [CHANGELOG.md](CHANGELOG.md) for the full version history.
 
-Current version: **1.3.6**
+Current version: **1.3.7**
 
 
-## Consultation request and executive dashboard (v1.3.1 audit follow-up)
+## Consultation request, executive dashboard and document versions
 
-- `/consultation-booking`: submits preferred date/time as an **unconfirmed request** to the existing contacts intake workflow. It does not reserve a calendar slot.
-- `/admin/executive-dashboard`: authenticated admin-only counts of cases, client accounts, contacts and case files.
-- Existing differentiators: client portal, case timeline, document vault, notifications, white-label branding. **Document versioning metadata is supported; the version-selection UI remains pending.**
+- `/consultation-booking`: stores a preferred date/time and timezone in `consultations` as an **unconfirmed request**. It does not reserve a calendar slot. Set `BOOKING_TIME_ZONE` in `.env.example`.
+- `/admin/executive-dashboard`: authenticated admin-only counts of cases, client accounts, consultation requests and case files.
+- Admins can append a file version by selecting an existing file in the upload form. Clients with access can choose and download a shared version from `/client/cases/[caseId]`.
 
-## Live demo verification (must be completed by the seller)
+## Live demo verification
 
 Live URL: https://nexora-case-manager.vercel.app/
 
-1. Deploy this updated source to the URL above. Uploading a ZIP to Vibe96 does **not** deploy it to Vercel.
-2. Set demo-only Supabase credentials in Vercel environment settings. Apply `database/schema.sql` and `database/seed.sql` to an isolated demo database.
-3. Set a unique demo admin account via `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH`; never publish production credentials.
-4. Provision a fictional client account using the documented demo setup script; verify both logins, sample cases and document access.
-5. Provide time-limited demo credentials to reviewers through a secure channel, **not in this publicly distributed source archive**.
-
-**Deployment checks are environment-specific:** a source build does not verify live Supabase migrations, Vercel environment variables, or admin/client logins. Run the steps in `HowToSetup.md` against an isolated demo before claiming those checks passed.
+1. Vercel built and deployed the v1.3.7 source to the production alias above using Node 22.
+2. The isolated Supabase project has the schema, private `case-documents` bucket and synthetic demo data.
+3. `/`, `/admin/login`, and `/client/login` return HTTP 200. Successful admin/client sessions still require a live credential check.
+4. Keep demo passwords in encrypted Vercel settings and share them privately. Never reuse them for a firm's production database.
 
 ## v1.3.3 Document versions
 
-Run `database/migrations/004_case_file_versions.sql` for existing installations, or use the updated schema on a fresh project. Admin uploads may optionally include `previous_file_id` in FormData to append a version of a file in the same case. Earlier versions remain in storage. This is a server-side versioning foundation; the existing upload UI does not yet expose a version selector.
+Run `database/migrations/004_case_file_versions.sql` for existing installations, or use the updated schema on a fresh project. Admins can select a prior file in the case upload form to append a version. Clients with access can choose a shared version to download. Migration 007 adds the `consultations` table and the `clients` and `documents` invoker-security views.
 
 ## Audit evidence and limitations
 
-- SQL schema contains `users`, `cases`, `audit_logs`, `client_accounts`, `case_files`, and RLS statements. `contacts` stores consultation requests, not confirmed appointments.
+- SQL schema creates the `users` role table, `cases`, `case_events`, `audit_logs`, `consultations`, `client_accounts`, and `case_files`. `clients` and `documents` are invoker-security views over `client_accounts` and `case_files`.
 - Access is enforced by server-side custom signed cookies and service-role operations. This is **not** Supabase Auth session-based RLS. Client ownership is checked by application code; no claim is made that client row policies exist.
-- Reviewer demo accounts must be provisioned in an isolated environment and shared privately. No valid accounts or credentials can be manufactured from source alone.
-- Dependency installation, build, runtime tests, and deployed demo login require independent verification before resale.
+- Demo account names are listed above. Passwords are stored outside source control and shared privately.
+- Local `npm run build` can be blocked by OneDrive's Windows file lock on `.next`; the current Vercel production build completed successfully. `npm test` runs the Node unit suite and Vitest component tests.
 
 ## v1.3.5 Security evidence
 - `lib/file-access-policy.ts` and `app/api/files/[fileId]/route.ts`: only admins or clients with case access and a shared file can download.
 - `app/cases/page.tsx`: public status lookup checks exact normalized mobile, generic errors, and bounded per-instance throttling. For distributed production rate limiting, configure a shared rate limiter.
 - `database/schema.sql`: existing private tables have RLS enabled but use service-role server authorization, **not** Supabase Auth client RLS. Do not claim otherwise.
 - `tests/booking.test.ts`, `tests/file-access-policy.test.ts`: pure-function unit tests.
-- Reviewer accounts must be provisioned separately; never publish credentials in source code.
+- Reviewer passwords remain outside the public GitHub source and are shared privately.
 
