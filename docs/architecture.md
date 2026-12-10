@@ -1,114 +1,42 @@
-# Architecture Documentation
+# Nexora Case Manager Architecture
 
-**Nexora Law Firm — Technical Architecture & System Design**  
-*Release 1.0.2 • High-Performance Legal Practice Suite*
+## Application
 
----
-
-## 1. System Overview
-
-Nexora Law Firm is architected as a lightweight, zero-latency hybrid application. It pairs a **modern static presentation front-end** with a robust, enterprise-grade **PostgreSQL / Supabase cloud backend**.
-
-The system is designed with strict adherence to three core tenets:
-1. **Zero-Build Portability**: Runs instantly from any static web server (Vercel, Nginx, Docker, Python, Node).
-2. **Client Document Isolation**: Every litigant case maintains a walled-off vault with fine-grained access control.
-3. **Role-Based Row Level Security (RLS)**: Enforces authentication and authorization at the database layer on every mutating endpoint.
+Nexora Case Manager is a full-stack Next.js App Router application. Server components, server actions, API route handlers, and middleware run on the Node.js 22 runtime. The public site, admin console, and client portal are part of the same application.
 
 ```mermaid
-graph TD
-    Client[End User Browser / Client Portal]
-    VercelEdge[Vercel Edge Global CDN / Nginx Web Server]
-    ClientStorage[(Browser Local Storage Vault)]
-    SupabaseAuth[Supabase Auth Service]
-    PostgresDB[(PostgreSQL 14+ / Supabase DB)]
-    SupabaseStorage[(Supabase Storage Bucket: case-documents)]
-
-    Client -->|HTTPS Request| VercelEdge
-    VercelEdge -->|Serves Static Assets| Client
-    Client -->|Session & Offline Cache| ClientStorage
-    Client -->|JWT Authentication| SupabaseAuth
-    Client -->|SQL Queries & RLS Mutations| PostgresDB
-    Client -->|Presigned Vault Upload / Download| SupabaseStorage
+flowchart LR
+  Browser[Public visitor, staff, or client] -->|HTTPS| Vercel[Vercel or Node.js host]
+  Vercel --> Next[Next.js routes, actions, and middleware]
+  Next -->|Anon key: public content and intake only| SupabaseAPI[Supabase Data API]
+  Next -->|Service role after server-side session and ownership checks| SupabaseDB[(Supabase PostgreSQL)]
+  Next -->|Private bucket operations| Storage[(Supabase Storage)]
 ```
 
----
+## Authentication and authorization
 
-## 2. Multi-Tier Layer Architecture
+- Admin and client logins use separate application-managed HS256 session cookies. Passwords are stored as scrypt hashes.
+- Admin actions and API routes verify the admin role on the server. Client routes and actions verify the client session and check the client-to-case access table before reading case data.
+- The service-role Supabase client is server-only and bypasses RLS. Private database access is permitted only after the application has checked the session and relevant ownership/access rules. Private-table policies explicitly name `service_role`; they do not grant client roles direct access.
+- RLS is enabled on the tables. Anonymous users can insert validated consultation requests and read active public site content. Private tables have no direct `anon` or `authenticated` policies.
+- This implementation does not use Supabase Auth sessions or per-user `auth.uid()` RLS policies. Do not describe it as database-enforced per-user RLS. A future Supabase Auth migration is required if direct user-scoped database access becomes a product requirement.
 
-### 2.1 Presentation Tier (Frontend)
-- **HTML5 Semantic Markup**: Accessible, standards-compliant pages (`index.html`, `cases.html`, `accelerator.html`, `odegard.html`).
-- **Tailwind CSS 3.x**: Utility-first styling engine running via runtime compiler with custom design system extensions (metallic gold `#c5a059`, obsidian black `#0d0d0d`, deep burgundy `#6b1d2f`).
-- **Lucide Icons**: Crisp SVG iconography integrated seamlessly into headers, action bars, and dockets.
-- **Micro-Interactions**: Smooth CSS transitions, modals with backdrop blur, accordion FAQs, and animated counters.
+## Main data areas
 
-### 2.2 Client State & Synchronization Engine
-- **Dual-Mode Persistence**: The application features an automatic fallback strategy:
-  - **Local Mode (Offline/Demo)**: Persists case registries, documents, and client contacts in browser `localStorage`.
-  - **Cloud Sync Mode (Supabase)**: Real-time PostgreSQL persistence via `@supabase/supabase-js`.
-- **Reactive UI Rendering**: Re-renders table dockets, document galleries, and hearing dates dynamically without page reloads.
+- Firm content: `practice_areas`, `attorneys`, `site_content`
+- Cases and hearings: `cases`, `case_detail`, `case_events`, `court`, `case_type`
+- Clients and access: `client_accounts`, `client_case_access`, `notifications`
+- Consultation intake: `contacts`
+- Documents: metadata in `case_files`; binary objects in the private `case-documents` bucket
+- Security: `revoked_tokens`, `audit_logs`
 
-### 2.3 Backend & Persistence Tier (Database)
-- **Database Engine**: PostgreSQL 14+ hosted via Supabase or self-hosted PostgreSQL.
-- **Relational Integrity**: 10 interconnected tables enforcing foreign key constraints, check clauses, and unique indexing.
-- **Trigger Automation**: Database triggers (`set_updated_at`) automatically update `updated_at` timestamps on row mutation.
+`database/schema.sql` creates a fresh project. `database/migrations/` is for upgrading an existing project; follow the sequence in `HowToSetup.md` and do not run the full fresh schema over an existing deployment.
 
----
+## Deployment
 
-## 3. Security & Access Control Model
+- Vercel: configure the variables from `.env.example`, run the schema and seed scripts against an isolated Supabase project, and verify both login paths after deployment.
+- Docker: `Dockerfile` builds the Next.js standalone output and runs it as a non-root user. `docker-compose.yml` requires the production environment values.
+- VPS: install dependencies, build with Node.js 22+, and run the Next.js server behind a reverse proxy with HTTPS.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Admin as Legal Administrator
-    actor Public as Prospective Client
-    participant Frontend as Nexora Portal
-    participant RLS as PostgreSQL RLS Engine
-    participant DB as Tables (cases, users, contacts)
+The application requires a Node.js server; it is not a static-only site. Deployment and live authentication checks are environment-specific and must be completed before claiming the demo is production-ready.
 
-    Public->>Frontend: Fill Consultation Form
-    Frontend->>RLS: INSERT INTO contacts
-    RLS-->>DB: Allow Public INSERT (Validated)
-    DB-->>Frontend: 201 Created
-
-    Public->>Frontend: Attempt DELETE on cases
-    Frontend->>RLS: DELETE FROM cases WHERE id = 1
-    RLS-->>Frontend: 403 Forbidden (Unauthenticated mutation rejected)
-
-    Admin->>Frontend: Authenticate with Admin Credentials
-    Frontend->>RLS: Set Auth Token / Role
-    Admin->>Frontend: Update Hearing Date / Upload Document
-    Frontend->>RLS: UPDATE cases / INSERT case_documents
-    RLS-->>DB: Allow Mutation (Role: authenticated)
-    DB-->>Frontend: 200 OK Updated
-```
-
-### 3.1 Row Level Security (RLS) Policies
-Every table in the database has RLS explicitly enabled (`ALTER TABLE ... ENABLE ROW LEVEL SECURITY`):
-- **`contacts`**: Public users may only `INSERT` valid inquiry records. Viewing (`SELECT`), updating status, or deleting records requires `authenticated` staff permissions.
-- **`cases` & `case_documents`**: Reading is permitted for authenticated portal users; modifying or deleting case dockets and legal briefs strictly requires authenticated management roles.
-- **`audit_logs`**: Write-only for security audit tracking; historical entries cannot be updated or purged by client roles.
-
----
-
-## 4. Deployment Topologies
-
-Nexora Law Firm supports multiple deployment architectures:
-
-### 4.1 Topology A: Vercel Edge (Serverless / Static CDN)
-- Ideal for cloud-native zero-maintenance hosting.
-- Configuration handled via [`vercel.json`](vercel.json):
-  ```json
-  {
-    "cleanUrls": true,
-    "buildCommand": null,
-    "outputDirectory": "."
-  }
-  ```
-
-### 4.2 Topology B: Docker Container (Microservice / Kubernetes)
-- Lightweight Alpine Nginx image configured via [`Dockerfile`](Dockerfile) and [`docker-compose.yml`](docker-compose.yml).
-- Self-contained with built-in health checks (`/health`), gzip compression, and security headers.
-
-### 4.3 Topology C: Dedicated VPS (Ubuntu Linux + Nginx)
-- Full step-by-step installation instructions documented in [`HowToSetup.md`](HowToSetup.md).
-- Automated SSL certificate management through Let's Encrypt and Certbot.
