@@ -1,10 +1,10 @@
-# Nexora Case Manager v1.3.6 Setup
+# Nexora Case Manager v1.3.7 Setup
 
 This guide sets up a fresh, isolated demo. Do not use a law firm's production database or credentials for a marketplace review.
 
 ## Requirements
 
-- Node.js 22 or later and npm
+- Node.js 22.12 or later and npm
 - A Supabase project with Storage enabled
 - Docker Engine and Docker Compose (only for the Docker option)
 - A Vercel project (only for the Vercel option)
@@ -14,10 +14,10 @@ This guide sets up a fresh, isolated demo. Do not use a law firm's production da
 1. Create a new Supabase project dedicated to the demo. Do not use a production project.
 2. In **Project Settings → API**, copy the project URL, anon key, and service-role key. The service-role key is server-only; never use it in browser code or commit it.
 3. In **Storage**, create a private bucket named `case-documents` (or set `NEXT_PUBLIC_STORAGE_BUCKET` to a different bucket name).
-4. Open **SQL Editor** and run `database/schema.sql` once on the empty project. This schema already includes the current definitions from migrations 001–004. Do not replay those migrations after the fresh schema.
-5. Run `database/seed.sql` to add fictional sample practices, cases, timeline entries and the disabled demo client record.
+4. Open **SQL Editor** and run `database/schema.sql` once on the empty project. It creates the base tables, consultation requests, RLS policies and invoker-security `clients`/`documents` views. Do not replay migrations 001–007 after the fresh schema.
+5. Run `database/seed.sql` to add synthetic sample practices, cases, client-visible timeline entries, consultation requests and the disabled demo-client placeholder; then run `npm run seed-demo` with a demo password to activate the client account.
 
-For an existing installation, back up the database first and apply only migrations newer than the schema currently deployed, in numeric order. Do not run the full fresh-install schema over an existing database.
+For an existing installation, back up the database first and apply only migrations newer than the schema currently deployed, in numeric order. Migration `007_consultations_and_audit_views.sql` adds the canonical consultations table and the named client/document views. Do not run the full fresh-install schema over an existing database.
 
 ## 2. Configure local environment
 
@@ -25,7 +25,7 @@ For an existing installation, back up the database first and apply only migratio
 cp .env.example .env.local
 ```
 
-Set the Supabase values, `ADMIN_EMAIL`, and a strong `SESSION_SECRET` in `.env.local`. Set `ADMIN_PASSWORD_HASH` using the command below; production does not accept a plaintext password fallback.
+Set the Supabase values, `ADMIN_EMAIL`, `BOOKING_TIME_ZONE` (IANA name such as `Asia/Dhaka`), and a strong `SESSION_SECRET` in `.env.local`. Set `ADMIN_PASSWORD_HASH` using the command below; production does not accept a plaintext password fallback.
 
 ```sh
 npm ci
@@ -42,7 +42,7 @@ Use a fictional email and a unique password of at least 10 characters. Provide t
 npm run seed-demo
 ```
 
-The script hashes the client password and associates the demo client with sample case `NEX-2026-001`. It does not print or store the password. Keep the reviewer credentials in a private, time-limited channel; do not put passwords in the source archive or public README.
+The script hashes the client password and associates the demo client with sample case `NEX-2026-001`. It does not print or store the password. Keep reviewer passwords in a private channel; do not commit them to a public repository.
 
 ## 4. Verify locally
 
@@ -68,7 +68,7 @@ The app listens on port 3000 by default. Use `docker compose logs -f nexora-law`
 
 ## 6. Deploy to Vercel
 
-1. Import the repository into Vercel and set the production Node.js runtime to 22.
+1. Import the repository into Vercel and set the production Node.js runtime to 22.x (22.12 or later).
 2. Add the required variables from `.env.example` in Vercel's environment settings. Add `NEXT_PUBLIC_*` variables to the build and runtime environments; keep `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, and `ADMIN_PASSWORD_HASH` server-side only.
 3. Use a demo-only admin email and password hash. Set `NEXT_PUBLIC_SITE_URL` to the deployed URL.
 4. Apply the fresh schema and seed steps to the isolated Supabase project before enabling the deployment.
@@ -76,7 +76,7 @@ The app listens on port 3000 by default. Use `docker compose logs -f nexora-law`
 
 ## Security and verification notes
 
-- Admin and client accounts use separate application-managed, signed sessions. Private database queries use the server-side service-role client only after application authorization checks. This is not Supabase Auth session-based RLS; private tables intentionally have no direct `anon` or `authenticated` policies.
+- Admin and client accounts use separate application-managed, signed sessions. Private database queries use the server-side service-role client only after application authorization checks. This is not Supabase Auth session-based RLS; private tables have no direct `anon` or `authenticated` policies, and service-role policies document server-only access.
 - Public visitors may submit consultation requests; requests are not confirmed appointments.
 - A live Vercel URL alone does not prove that the database, demo accounts, migrations, or protected routes work. Record those checks only after running them against the isolated live demo.
 - The intake throttle is per application instance. Use a shared rate limiter for multi-instance production deployments.
