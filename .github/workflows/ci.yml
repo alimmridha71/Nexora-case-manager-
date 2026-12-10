@@ -142,11 +142,13 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: "https://your-project-id.supabase.co"
           NEXT_PUBLIC_SUPABASE_ANON_KEY: "placeholder-anon-key"
           NEXT_PUBLIC_SITE_URL: "http://localhost:3000"
+          ADMIN_EMAIL: "ci@example.invalid"
+          ADMIN_PASSWORD_HASH: "scrypt:ci-placeholder:ci-placeholder"
+          SUPABASE_SERVICE_ROLE_KEY: "ci-placeholder-service-key"
         run: |
           # Generate throwaway runtime secrets dynamically per-run
           export SESSION_SECRET=$(openssl rand -base64 32)
           export SUPABASE_SERVICE_ROLE_KEY=$(openssl rand -base64 32)
-          export ADMIN_DEFAULT_PASSWORD=$(openssl rand -base64 16)
           npm ci
           npm run build
 
