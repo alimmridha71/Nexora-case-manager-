@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.6] - 2026-12-10
+
+- Removed build-time Google Fonts network fetches; typography now uses local system fallback stacks so production builds are reproducible offline.
+- Corrected the JWT tampering test so it changes signed claims and reliably exercises signature rejection.
+- Expanded the single environment template with documented demo-client inputs and rewrote setup instructions for isolated Supabase, Vercel, Docker and reviewer-account verification.
+- Clarified that the app uses custom signed sessions and server-side authorization, not Supabase Auth session-based row policies; live deployment and reviewer logins still require environment verification.
+
 ## [1.3.4] - 2026-12-08
 
 - Required package-lock.json in Docker builds, version alignment and corrected documentation.
@@ -146,3 +153,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automated SMS and calendar sync for courtroom hearing dates
 - Multilingual client consultation intake (English, Spanish, French)
 - End-to-end encrypted document sharing for attorney-client privilege
+
