@@ -1,4 +1,4 @@
-# Nexora Case Manager v1.3.7 Setup
+# Nexora Case Manager v1.3.8 Setup
 
 This guide sets up a fresh, isolated demo. Do not use a law firm's production database or credentials for a marketplace review.
 
@@ -34,7 +34,19 @@ npm run hash-password -- "your unique password with at least 12 characters"
 
 Copy the printed `ADMIN_PASSWORD_HASH` value into `.env.local`. Keep `.env.local` private and do not commit it. The administrator signs in at `/admin/login`.
 
-## 3. Prepare the isolated client demo account
+## 3. Install on a VPS with a reverse proxy
+
+Use Node.js 22.24.0 (or a later Node 22 patch), configure the required private environment values, and run:
+
+```sh
+npm ci
+npm run build
+PORT=3000 npm start
+```
+
+Keep the Node process behind HTTPS. `docker/nginx.conf` provides an Nginx reverse-proxy example; configure the hostname and TLS certificate for your deployment.
+
+## 4. Prepare the isolated client demo account
 
 Use a fictional email and a unique password of at least 10 characters. Provide these values only to your local shell or secret manager, then run:
 
@@ -44,7 +56,7 @@ npm run seed-demo
 
 The script hashes the client password and associates the demo client with sample case `NEX-2026-001`. It does not print or store the password. Keep reviewer passwords in a private channel; do not commit them to a public repository.
 
-## 4. Verify locally
+## 5. Verify locally
 
 ```sh
 npm run lint
@@ -56,17 +68,18 @@ npm run start
 
 Open `http://localhost:3000`, then verify `/admin/login`, case management, client sign-in at `/client/login`, client case visibility, and signed document downloads. Use only fictional demo data.
 
-## 5. Run with Docker
+## 6. Run with Docker
 
-Configure the same values in a private `.env` file, then run:
+Copy the template to `.env` (Compose reads `.env`, not `.env.local`), set the required values, then build. The `NEXT_PUBLIC_*` variables are build-time inputs.
 
 ```sh
+cp .env.example .env
 docker compose up --build -d
 ```
 
 The app listens on port 3000 by default. Use `docker compose logs -f nexora-law` to inspect startup, and `docker compose down` to stop the local demo.
 
-## 6. Deploy to Vercel
+## 7. Deploy to Vercel
 
 1. Import the repository into Vercel and set the production Node.js runtime to 22.x (22.12 or later).
 2. Add the required variables from `.env.example` in Vercel's environment settings. Add `NEXT_PUBLIC_*` variables to the build and runtime environments; keep `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, and `ADMIN_PASSWORD_HASH` server-side only.
@@ -80,4 +93,3 @@ The app listens on port 3000 by default. Use `docker compose logs -f nexora-law`
 - Public visitors may submit consultation requests; requests are not confirmed appointments.
 - A live Vercel URL alone does not prove that the database, demo accounts, migrations, or protected routes work. Record those checks only after running them against the isolated live demo.
 - The intake throttle is per application instance. Use a shared rate limiter for multi-instance production deployments.
-
