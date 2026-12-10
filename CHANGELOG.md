@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.8] - 2026-12-10
+
+- Require hashed admin credentials and validated production configuration at startup; remove the production plaintext password fallback.
+- Pin Node, Docker base image and `jose`; remove the unused `csstype` production dependency and committed TypeScript build cache.
+- Unify admin/client middleware guards and expand security, CI, VPS and Docker setup evidence.
+
 ## [1.3.7] - 2026-12-10
 
 - Added a canonical consultations table with preferred date/time, timezone, RLS, and indexes; added compatibility views named `clients` and `documents`.
@@ -161,4 +167,3 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automated SMS and calendar sync for courtroom hearing dates
 - Multilingual client consultation intake (English, Spanish, French)
 - End-to-end encrypted document sharing for attorney-client privilege
-
