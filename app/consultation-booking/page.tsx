@@ -1,9 +1,8 @@
 import { submitConsultationIntake } from '@/app/actions/intake';
-import { validateBookingSlot } from '@/lib/booking';
 
 export const metadata = { title: 'Request a consultation | Nexora' };
 
-// Requests are stored in contacts using the existing validated, rate-limited intake action.
+// Requests are stored in consultations using the existing validated, rate-limited intake action.
 // This is a request, not a confirmed calendar reservation.
 export default function ConsultationBookingPage() {
   return <main className="max-w-2xl mx-auto px-6 py-16 space-y-6">
@@ -11,11 +10,6 @@ export default function ConsultationBookingPage() {
     <p>Send your preferred appointment time. A team member will confirm availability.</p>
     <form action={async (formData: FormData) => {
       'use server';
-      const date = String(formData.get('preferred_date') || '').slice(0, 10);
-      const time = String(formData.get('preferred_time') || '').slice(0, 5);
-      const details = String(formData.get('message') || '').slice(0, 1500);
-      if (!validateBookingSlot(date, time)) return;
-      formData.set('message', `Consultation request for ${date} at ${time}. ${details}`);
       await submitConsultationIntake(formData);
     }} className="space-y-4">
       <label className="block">Full name<input required name="name" maxLength={100} className="block w-full border p-2 text-black" /></label>
@@ -31,3 +25,4 @@ export default function ConsultationBookingPage() {
     <p className="text-sm">Submitting a request does not confirm a booking.</p>
   </main>;
 }
+
