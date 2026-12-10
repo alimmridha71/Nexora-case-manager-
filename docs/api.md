@@ -1,8 +1,8 @@
 # Nexora Law Platform API & Actions Reference
 
 ## Public Endpoints
-- `POST /api/intake`: Case intake form submission (Zod validated).
-- Payload: `client_name`, `email`, `phone`, `case_type`, `message`
+- `POST /api/intake`: Consultation request (Zod validated; 16 KiB body cap, honeypot, and per-instance IP rate limit). The only database target is `consultations`, with anonymous INSERT-only RLS.
+- Payload: `name` (or legacy `client_name`), `email`, `phone`, `service` (or legacy `case_type`), `message`, and optional `preferred_date` / `preferred_time`.
 
 ### Example Request
 ```json
@@ -16,7 +16,7 @@
 ```
 
 ### Responses
-- `200 OK`: Intake inquiry submitted successfully.
+- `201 Created`: Consultation request submitted; it is not a confirmed appointment.
 - `400 Bad Request`: Validation failure on input fields.
 - `429 Too Many Requests`: Rate limiter exceeded.
 
@@ -82,4 +82,3 @@ Pages: `/client`, `/client/login`, `/client/cases/[caseId]` (client session + ac
 | `GET /api/files/:fileId` | admin, or a client with case access and `client_visible = true` | 302 redirect to a 60-second signed storage URL; 401 without a session, 404 otherwise |
 
 > Case logic is shared: both the server actions and `/api/admin/cases` call `lib/cases-service.ts` after verifying the admin session. REST errors never include raw database messages.
-
