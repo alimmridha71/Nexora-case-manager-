@@ -1,106 +1,33 @@
 # Security Policy
 
-## Supported Versions
+## Reporting a vulnerability
 
-| Version | Supported          |
-|---------|--------------------|
-| 1.0.x   | ✅ Active support  |
-| < 1.0   | ❌ Not supported   |
+Do not open a public issue containing exploit details, credentials, client records, or other sensitive information. Contact the project maintainer through a private channel and include the affected route or file, steps to reproduce, and observed impact. Do not include real client data.
 
----
+## Current application controls
 
-## Reporting a Vulnerability
+- Admin and client accounts have separate signed, HTTP-only session cookies.
+- Passwords use scrypt hashes. Production admin login requires `ADMIN_PASSWORD_HASH`; there is no production plaintext fallback.
+- Login attempts are throttled. Session revocation checks fail closed when the revocation store cannot be read.
+- Server actions and API routes perform role checks. Client case access checks the explicit client-to-case relationship.
+- Tables have RLS enabled. The anonymous role has a narrow insert policy for consultation intake and read policies for active public content. Private tables have no direct `anon` or `authenticated` policies; an explicit `service_role` policy documents server-only access.
+- Private queries use the server-only Supabase service-role key after server-side authorization. The service-role key bypasses RLS and must be treated as a root credential.
+- Admin and client sessions are custom application tokens, not Supabase Auth sessions. The current design does not provide per-user `auth.uid()` policies on private tables.
 
-We take security seriously. If you discover a vulnerability in Nexora Law Firm, please **do not** open a public GitHub issue.
+## Deployment requirements
 
-### How to Report
+1. Create an isolated Supabase project for demos and testing; never use client or production case data for a public demo.
+2. Keep `.env.local`, `.env`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, admin password hashes, and demo passwords out of Git and source archives.
+3. Apply `database/schema.sql` to an empty project. For an existing database, back it up and apply only missing migrations.
+4. Use a private Storage bucket and set the least access required. Do not make client files public.
+5. Set a unique admin password hash and at least 32-character session secret in the hosting provider's secret store.
+6. Create fictional demo accounts with unique passwords. Share reviewer credentials privately and rotate them after review.
+7. Verify admin/client separation, case ownership, document visibility, logout revocation, and protected downloads against the live isolated demo.
+8. The intake throttle is in-memory and per instance. Add a shared limiter before scaling across multiple instances.
 
-1. **Email**: Send a detailed report to `security@nexoralaw.com`
-2. **Subject line**: `[SECURITY] Brief description of the vulnerability`
-3. **Include in your report**:
-   - Type of vulnerability (e.g., XSS, SQL injection, exposed credentials, broken auth)
-   - File(s) and line(s) affected
-   - Step-by-step instructions to reproduce
-   - Potential impact assessment
-   - Any suggested fix (optional but appreciated)
+## Known limitations
 
-### What to Expect
+- Custom app authentication plus service-role queries relies on application checks. It is not equivalent to Supabase Auth with user-scoped RLS policies.
+- A successful local build does not verify live migrations, hosting environment variables, or real login behavior.
+- The source archive intentionally does not include valid demo credentials.
 
-- **Acknowledgement**: Within 48 hours of receiving your report
-- **Assessment**: We will assess severity within 5 business days
-- **Resolution**: We aim to patch critical vulnerabilities within 14 days
-- **Disclosure**: We coordinate with you on responsible public disclosure
-
----
-
-## Security Best Practices for Deployers
-
-### Supabase Credentials
-- **Never** commit real `SUPABASE_URL` or `SUPABASE_ANON_KEY` values to version control
-- Add `.env` to `.gitignore` (already done in this project)
-- Rotate your Supabase anon key immediately if accidentally exposed
-
-### Row Level Security (RLS)
-- Current RLS policies use `USING (true)` — acceptable for development only
-- **Before production deployment**: Tighten RLS policies to restrict access by `auth.uid()`
-  ```sql
-  -- Example: restrict cases to the owning user
-  CREATE POLICY "Users can only view own cases"
-    ON public.cases FOR SELECT
-    USING (auth.uid() = user_id::text::uuid);
-  ```
-
-### Password Storage
-- The seed data uses plain-text placeholder passwords — **replace before deploying**
-- In production, use Supabase Auth for proper password hashing (bcrypt)
-- Never store plaintext passwords in the database
-
-### Supabase Service Role Key
-- The `SUPABASE_SERVICE_ROLE_KEY` in `.env.example` is for **server-side admin scripts only**
-- Never embed the service role key in client-side HTML files
-- It bypasses all RLS policies — treat it like a root password
-
-### Content Security Policy
-Consider adding CSP headers via `vercel.json` for production:
-```json
-{
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
-      ]
-    }
-  ]
-}
-```
-
----
-
-## Dependency Security
-
-This project has minimal dependencies since it is a zero-build static site:
-
-| Dependency | Version | Source | CVE Status |
-|------------|---------|--------|------------|
-| Supabase JS Client | `2.x` (CDN) | jsDelivr | ✅ No known CVEs |
-| Tailwind CSS | `3.x` (CDN) | jsDelivr | ✅ No known CVEs |
-| Lucide Icons | `latest` (CDN) | jsDelivr | ✅ No known CVEs |
-| Google Fonts | N/A | fonts.googleapis.com | ✅ No known CVEs |
-
-All CDN resources are loaded from trusted providers. For production, consider pinning CDN URLs to specific versions.
-
-## Authentication model (v1.0.6)
-- Single administrator identified by `ADMIN_EMAIL`; password verified against `ADMIN_PASSWORD_HASH` (scrypt) or, as a fallback, `ADMIN_DEFAULT_PASSWORD`.
-- Sessions are HS256 JWTs (8 h) in an HTTP-only, SameSite=Strict cookie, with a unique `jti` revoked on logout.
-- Revocation lookups fail closed. Login is throttled (5 attempts / 15 min per IP + email).
-- Every server action calls `requireAdmin()`; every API handler calls `verifyAdminSession()`.
-- Report vulnerabilities privately to the contact in this file.
-
-## Client portal (v1.1.0)
-- Client sessions use a separate cookie and JWT role; they are rejected by every admin guard (covered by tests).
-- Each client page checks the `client_case_access` list for the exact case id; unknown or unshared ids return 404.
-- Client passwords are scrypt hashes. Temporary passwords are shown once to the admin and not stored in readable form.
-- Notification emails never contain case details; details are shown only after sign-in.
