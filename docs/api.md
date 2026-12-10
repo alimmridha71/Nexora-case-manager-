@@ -48,7 +48,7 @@
 ## Server Actions Reference
 
 ### Public Server Actions
-- `submitIntakeAction(formData: FormData)`: Validates and persists public consultation requests into `contacts` table.
+- `submitConsultationIntake(formData: FormData)`: Validates/rate-limits public inquiries and persists consultation requests in `consultations`; preferred slots are recorded with an IANA timezone and are not confirmed bookings.
 
 ### Administrative Server Actions (`app/actions/cases.ts`, `app/actions/admin.ts`)
 - `adminLoginAction(formData: FormData)`: Authenticates administrator using timing-safe password verification and issues HTTP-only session JWT.
@@ -82,3 +82,4 @@ Pages: `/client`, `/client/login`, `/client/cases/[caseId]` (client session + ac
 | `GET /api/files/:fileId` | admin, or a client with case access and `client_visible = true` | 302 redirect to a 60-second signed storage URL; 401 without a session, 404 otherwise |
 
 > Case logic is shared: both the server actions and `/api/admin/cases` call `lib/cases-service.ts` after verifying the admin session. REST errors never include raw database messages.
+
