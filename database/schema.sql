@@ -278,6 +278,27 @@ CREATE TABLE IF NOT EXISTS public.contacts (
 CREATE INDEX IF NOT EXISTS idx_contacts_status     ON public.contacts(status);
 CREATE INDEX IF NOT EXISTS idx_contacts_created_at ON public.contacts(created_at);
 
+-- Canonical consultation table used by the public booking/intake flows. `contacts` remains
+-- for installations that still use the earlier general-inquiry form.
+CREATE TABLE IF NOT EXISTS public.consultations (
+    consultation_id TEXT PRIMARY KEY,
+    name            TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 100),
+    email           VARCHAR(120),
+    phone           VARCHAR(30),
+    service         TEXT NOT NULL DEFAULT 'General Legal Inquiry',
+    message         TEXT,
+    preferred_date  DATE,
+    preferred_time  TIME,
+    timezone        TEXT NOT NULL DEFAULT 'UTC',
+    status          TEXT NOT NULL DEFAULT 'New' CHECK (status IN ('New', 'Contacted', 'Retained', 'Closed')),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    CHECK (email IS NOT NULL OR phone IS NOT NULL),
+    CHECK ((preferred_date IS NULL) = (preferred_time IS NULL))
+);
+CREATE INDEX IF NOT EXISTS idx_consultations_status ON public.consultations(status);
+CREATE INDEX IF NOT EXISTS idx_consultations_created_at ON public.consultations(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_consultations_preferred_slot ON public.consultations(preferred_date, preferred_time);
+
 -- ==============================================================================
 -- 14. TABLE: subscriptions
 -- ==============================================================================
@@ -401,6 +422,16 @@ CREATE TABLE IF NOT EXISTS public.case_files (
 CREATE INDEX IF NOT EXISTS idx_case_files_case ON public.case_files(case_id);
 CREATE INDEX IF NOT EXISTS idx_case_files_versions ON public.case_files(version_group_id, version_number DESC);
 
+-- Stable audit-facing names over the app's existing client and document tables.
+-- These invoker-security views preserve RLS on their underlying tables.
+CREATE OR REPLACE VIEW public.clients WITH (security_invoker = true) AS
+SELECT client_id, email, full_name, mobile, is_active, created_at FROM public.client_accounts;
+CREATE OR REPLACE VIEW public.documents WITH (security_invoker = true) AS
+SELECT file_id, case_id, file_name, content_type, size_bytes, client_visible,
+       version_group_id, version_number, created_at FROM public.case_files;
+REVOKE ALL ON public.clients, public.documents FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.clients, public.documents TO service_role;
+
 
 -- ==============================================================================
 -- 17. ROW LEVEL SECURITY (RLS)
@@ -419,6 +450,7 @@ ALTER TABLE public.cases          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.case_detail    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.case_documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.contacts       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.consultations  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.subscriptions  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_logs     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.revoked_tokens ENABLE ROW LEVEL SECURITY;
@@ -436,6 +468,18 @@ CREATE POLICY "Anon public intake insert only"
         name IS NOT NULL AND length(name) BETWEEN 2 AND 100
         AND (email IS NOT NULL OR phone IS NOT NULL)
     );
+
+DROP POLICY IF EXISTS "Anon consultation request insert only" ON public.consultations;
+CREATE POLICY "Anon consultation request insert only"
+    ON public.consultations FOR INSERT TO anon
+    WITH CHECK (
+        name IS NOT NULL AND length(name) BETWEEN 2 AND 100
+        AND (email IS NOT NULL OR phone IS NOT NULL)
+    );
+REVOKE ALL ON public.consultations FROM PUBLIC, authenticated;
+REVOKE SELECT, UPDATE, DELETE ON public.consultations FROM anon;
+GRANT INSERT ON public.consultations TO anon;
+GRANT ALL ON public.consultations TO service_role;
 
 -- Public website content: only published / active rows are visible to visitors.
 DROP POLICY IF EXISTS "Public read active practice_areas" ON public.practice_areas;
@@ -457,7 +501,7 @@ DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY[
     'users', 'court', 'case_type', 'assistant', 'cases', 'case_detail',
-    'case_documents', 'subscriptions', 'audit_logs', 'revoked_tokens',
+    'case_documents', 'subscriptions', 'audit_logs', 'revoked_tokens', 'consultations',
     'client_accounts', 'client_case_access', 'case_events', 'notifications', 'case_files'
   ] LOOP
     EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', 'Service role only', t);
