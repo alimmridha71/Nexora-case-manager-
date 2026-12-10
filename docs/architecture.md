@@ -26,7 +26,9 @@ flowchart LR
 - Firm content: `practice_areas`, `attorneys`, `site_content`
 - Cases and hearings: `cases`, `case_detail`, `case_events`, `court`, `case_type`
 - Clients and access: `client_accounts`, `client_case_access`, `notifications`
-- Consultation intake: `contacts`
+- Consultation intake and preferred slots: `consultations` (unconfirmed requests; timezone stored)
+- Legacy general inquiries: `contacts`
+- Audit-facing names: `clients` and `documents` invoker-security views over `client_accounts` and `case_files`
 - Documents: metadata in `case_files`; binary objects in the private `case-documents` bucket
 - Security: `revoked_tokens`, `audit_logs`
 
