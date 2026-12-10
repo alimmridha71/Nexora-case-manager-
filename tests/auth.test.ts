@@ -47,7 +47,11 @@ describe('admin tokens', () => {
   it('rejects tampered and malformed tokens', async () => {
     const { createAdminToken, verifyTokenSignature } = await import('../lib/auth/token');
     const token = await createAdminToken('admin@example.com');
-    assert.equal(await verifyTokenSignature(token.slice(0, -2) + 'xx'), null);
+    const [header, payload, signature] = token.split('.');
+    const changedClaims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    changedClaims.email = 'attacker@example.com';
+    const tampered = `${header}.${Buffer.from(JSON.stringify(changedClaims)).toString('base64url')}.${signature}`;
+    assert.equal(await verifyTokenSignature(tampered), null);
     assert.equal(await verifyTokenSignature('not-a-jwt'), null);
   });
 });
@@ -72,3 +76,4 @@ describe('revocation', () => {
     assert.equal(await isRevoked('gone-jti', fakeClient({ data: row, error: null })), true);
   });
 });
+
