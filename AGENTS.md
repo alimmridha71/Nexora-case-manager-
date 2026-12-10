@@ -76,11 +76,11 @@ Nexora-Law-Firm/
 ## 🔐 Security, Authorization & Intake Data Isolation
 
 ### 1. Data Isolation Model
-- **Public Consultation Intake**: The `contacts` table allows `anon` role **INSERT ONLY**. Anonymous visitors can submit consultations, but cannot read, list, update, or delete records (no SELECT/UPDATE/DELETE policy exists for anon).
-- **Role-Gated Mutations**: All modifications to `cases`, `hearings`, `documents`, and `contacts` require an authenticated session verified server-side.
+- **Public Consultation Intake**: The `consultations` table allows `anon` role **INSERT ONLY**. Anonymous visitors can submit requests, but cannot read, update, or delete records. `contacts` remains as a legacy table.
+- **Role-Gated Mutations**: All modifications to cases, hearings, document versions, clients, and private files require an authenticated session verified server-side. Public consultation inserts are the sole anonymous write path.
 - **Admin Verification (`lib/auth/`)**: Every server action calls `requireAdmin()` and every API route handler calls `verifyAdminSession()` as its first statement (middleware is a second layer, not the only one). `verifyToken` is the single verifier: HS256 signature + expiry, then the `revoked_tokens` lookup, which **fails closed** on any database error.
-- **Revocation store**: `revoked_tokens` is read/written only with the server-side service-role client; RLS is on with no policies. Rows are purged on logout once expired.
-- **Private tables have no RLS policies**: all private data is accessed server-side with the service-role key after the admin check. Only `contacts` (anon INSERT) and published site content (public SELECT) have policies.
+- **Revocation store**: `revoked_tokens` is read/written only with the server-side service-role client; an explicit service-role policy documents server-only access. Rows are purged on logout once expired.
+- **Private-table access**: RLS is on and private tables have no direct `anon`/`authenticated` policies. Server-side application checks run before service-role queries. `consultations` is anon INSERT only; published site content is public SELECT.
 
 ### 2. Practice Content Location
 - **Database Tables**: Practice areas are stored in `practice_areas` with indexed `slug`, `status`, and `created_at`.
@@ -153,7 +153,7 @@ In accordance with production security standards:
 | Command | Purpose |
 |---|---|
 | `npm run lint` | Strict type check, fails on unused imports/variables |
-| `npm test` | Auth unit tests (Node test runner + tsx) |
+| `npm test` | Auth, booking, policy and UI component tests (Vitest) |
 | `npm run audit:prod` | `npm audit --omit=dev` (last result: 0 vulnerabilities) |
 | `npm run typecheck` | Plain type check |
 | `npm run hash-password -- "<password>"` | Generate `ADMIN_PASSWORD_HASH` |
