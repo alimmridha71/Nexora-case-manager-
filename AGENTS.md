@@ -137,7 +137,7 @@ The project requires the following environment variables documented in `.env.exa
 | `SESSION_SECRET` | Server-Side Only | Cryptographic secret for signing HMAC-SHA256 JWT sessions |
 | `ADMIN_EMAIL` | Server-Side Only | Administrator login email (e.g. `admin@example.com`) |
 | `ADMIN_PASSWORD_HASH` | Server-Side Only | Recommended: scrypt hash from `npm run hash-password` |
-| `ADMIN_DEFAULT_PASSWORD` | Server-Side Only | Fallback plaintext password, used only when no hash is set |
+| `ADMIN_DEFAULT_PASSWORD` | Server-Side Only | Development-only fallback; production rejects it and requires `ADMIN_PASSWORD_HASH` |
 
 ---
 
@@ -146,7 +146,7 @@ The project requires the following environment variables documented in `.env.exa
 In accordance with production security standards:
 - **Admin Portal**: `/admin/login`
 - **Administrator Email**: set via `ADMIN_EMAIL` (no default login exists)
-- **Password**: Set `ADMIN_PASSWORD_HASH` (preferred) or `ADMIN_DEFAULT_PASSWORD` during deployment. Zero passwords exist in the codebase or documentation.
+- **Password**: Production requires `ADMIN_PASSWORD_HASH`; `ADMIN_DEFAULT_PASSWORD` is development-only. Zero passwords exist in the codebase or documentation.
 
 ## 🛠️ Commands & Conventions
 
@@ -161,4 +161,3 @@ In accordance with production security standards:
 - Naming: files `kebab-case` or Next.js conventions, React components `PascalCase`, server actions end in `Action`, DB columns `snake_case`.
 - Service-role client (`getServiceSupabase`) is server-only and may be used only after `requireAdmin()` / `verifyAdminSession()`.
 - Linting is the strict TypeScript compiler (`npm run lint` fails on unused code); there is no ESLint toolchain, so there are no dev-tooling advisories or overrides.
-
