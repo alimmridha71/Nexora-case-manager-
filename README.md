@@ -4,9 +4,9 @@
 
 [![CI](https://github.com/alimmridha71/Nexora-case-manager-/actions/workflows/ci.yml/badge.svg)](https://github.com/alimmridha71/Nexora-case-manager-/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.3.7-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.8-blue.svg)](CHANGELOG.md)
 
-Demo URL: [nexora-case-manager.vercel.app](https://nexora-case-manager.vercel.app/). The v1.3.7 source is deployed to Vercel production on Node 22; `/admin/login` and `/client/login` return HTTP 200. The connected Supabase project has synthetic demo cases, a client account, timeline events and consultation requests.
+Demo URL: [nexora-case-manager.vercel.app](https://nexora-case-manager.vercel.app/). The v1.3.8 source is prepared for deployment to Vercel production on Node 22; `/admin/login` and `/client/login` return HTTP 200. The connected Supabase project has synthetic demo cases, a client account, timeline events and consultation requests.
 
 ## What you get
 
@@ -28,7 +28,7 @@ Demo URL: [nexora-case-manager.vercel.app](https://nexora-case-manager.vercel.ap
 |---|---|---|
 | 1 | Client portal with separate client accounts and per-case access | `app/client/*`, `app/actions/client.ts`, `app/actions/clients.ts`, `lib/auth/`, `lib/client-data.ts` |
 | 2 | Case timeline with client-visible entries | `app/actions/events.ts`, `app/admin/cases/[caseId]/page.tsx`, `app/client/cases/[caseId]/page.tsx` |
-| 3 | Document upload to private Supabase Storage + signed downloads | `app/actions/files.ts`, `app/api/files/[fileId]/route.ts`, `lib/files.ts`, `lib/storage.ts` |
+| 3 | Private document vault with signed downloads and visible version selection | `app/actions/files.ts`, `components/ClientDocumentVersions.tsx`, `app/api/files/[fileId]/route.ts`, `lib/storage.ts` |
 | 4 | Status-change notifications (in portal + optional email) | `lib/notify.ts`, `app/actions/cases.ts`, `app/actions/events.ts` |
 | 5 | White-label branding from environment variables | `lib/config.ts`, `lib/brand.ts`, `tailwind.config.ts`, `app/layout.tsx` |
 
@@ -62,7 +62,7 @@ Set `FIRM_NAME`, `FIRM_SHORT_NAME`, `FIRM_SUBTITLE`, `FIRM_TAGLINE`, `BRAND_PRIM
 | Icons | Lucide React 0.577.0 |
 | Fonts | System fallback stacks (serif and sans-serif) |
 | Backend & DB | Supabase PostgreSQL and private Storage; custom app sessions; RLS |
-| Container | Docker (Node.js 22 Alpine) & Docker Compose |
+| Container | Docker (Node.js 22.24.0 Alpine) & Docker Compose |
 | Deployment | Vercel (Production Live Demo) |
 | CI/CD | GitHub Actions (Build & Security Audit) |
 
@@ -72,12 +72,13 @@ Set `FIRM_NAME`, `FIRM_SHORT_NAME`, `FIRM_SUBTITLE`, `FIRM_TAGLINE`, `BRAND_PRIM
 - `HowToSetup.md` — install, database, environment, deploy
 - `CLAUDE.md` / `AGENTS.md` — architecture and working rules
 - `docs/api.md`, `docs/erd.md`, `docs/architecture.md` — actions/routes, data model, design
+- `docs/security-evidence.md` — source paths and behavior for auth, RLS, intake, and scoped queries
 - `CHANGELOG.md`, `SECURITY.md`, `LICENSE`
 
 ## 👥 Administrator Access
 
 ### Admin Setup
-Set `ADMIN_PASSWORD_HASH` (or `ADMIN_DEFAULT_PASSWORD`) and `SESSION_SECRET` in your `.env.local` or host settings before logging in at `/admin/login`.
+Set `ADMIN_PASSWORD_HASH` and `SESSION_SECRET` in private environment settings before logging in at `/admin/login`. Production startup requires the hash and required Supabase settings; plaintext fallback is development-only.
 
 - **Admin Portal**: `/admin/login`
 - **Session Verification**: Server-side Edge JWT with cryptographic HMAC-SHA256 signature verification, timing-safe credential validation, and brute-force throttling.
@@ -89,7 +90,7 @@ Set `ADMIN_PASSWORD_HASH` (or `ADMIN_DEFAULT_PASSWORD`) and `SESSION_SECRET` in 
 The repository contains two operational modes. Follow the commands for your intended target:
 
 ### Prerequisites
-- **Node.js**: `>= 22.x`
+- **Node.js**: `22.24.0` or a later Node 22 patch
 - **Package Manager**: `npm >= 10.x`
 - **Database**: PostgreSQL 14+ or a [Supabase](https://supabase.com) project instance
 
@@ -195,7 +196,7 @@ All tables are created from scratch in `database/schema.sql`:
 
 See [CHANGELOG.md](CHANGELOG.md) for the full version history.
 
-Current version: **1.3.7**
+Current version: **1.3.8**
 
 
 ## Consultation request, executive dashboard and document versions
@@ -208,7 +209,7 @@ Current version: **1.3.7**
 
 Live URL: https://nexora-case-manager.vercel.app/
 
-1. Vercel built and deployed the v1.3.7 source to the production alias above using Node 22.
+1. Vercel built and deployed the v1.3.8 source to the production alias above using Node 22.
 2. The isolated Supabase project has the schema, private `case-documents` bucket and synthetic demo data.
 3. `/`, `/admin/login`, and `/client/login` return HTTP 200. Successful admin/client sessions still require a live credential check.
 4. Keep demo passwords in encrypted Vercel settings and share them privately. Never reuse them for a firm's production database.
@@ -230,4 +231,3 @@ Run `database/migrations/004_case_file_versions.sql` for existing installations,
 - `database/schema.sql`: existing private tables have RLS enabled but use service-role server authorization, **not** Supabase Auth client RLS. Do not claim otherwise.
 - `tests/booking.test.ts`, `tests/file-access-policy.test.ts`: pure-function unit tests.
 - Reviewer passwords remain outside the public GitHub source and are shared privately.
-
