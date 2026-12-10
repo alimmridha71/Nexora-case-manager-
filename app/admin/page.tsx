@@ -22,7 +22,7 @@ export default async function AdminDashboardPage() {
       const supabase = getServiceSupabase();
       const [{ data: cData }, { data: ctData }, { data: pData }] = await Promise.all([
         supabase.from('cases').select('*').order('created_at', { ascending: false }),
-        supabase.from('contacts').select('*').order('created_at', { ascending: false }),
+        supabase.from('consultations').select('*').order('created_at', { ascending: false }),
         supabase.from('practice_areas').select('*'),
       ]);
       cases = cData || [];
@@ -129,12 +129,12 @@ export default async function AdminDashboardPage() {
             <tbody className="divide-y divide-neutral-900 text-neutral-300">
               {contacts && contacts.length > 0 ? (
                 contacts.map((c) => (
-                  <tr key={c.id} className="hover:bg-neutral-900/40">
+                  <tr key={c.consultation_id} className="hover:bg-neutral-900/40">
                     <td className="py-3 px-4 font-semibold text-white">{c.name}</td>
                     <td className="py-3 px-4 font-mono text-[11px] text-neutral-400">
                       {c.phone || c.email || 'N/A'}
                     </td>
-                    <td className="py-3 px-4 text-gold">{c.service}</td>
+                    <td className="py-3 px-4 text-gold">{c.service}{c.preferred_date && ` · requested ${c.preferred_date} ${c.preferred_time} ${c.timezone}`}</td>
                     <td className="py-3 px-4">
                       <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-burgundy/30 text-gold border border-burgundy/50">
                         {c.status}
@@ -159,3 +159,4 @@ export default async function AdminDashboardPage() {
     </div>
   );
 }
+
